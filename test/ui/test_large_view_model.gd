@@ -1,7 +1,6 @@
 extends TestCase
 ## The view model with a document big enough to be shown through a window.
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 var rig: ViewModelRig
 var vm: NotepadViewModel
@@ -25,10 +24,10 @@ func after_each() -> void:
 func _open_big() -> void:
 	rig.documents.files["/home/tester/big.txt"] = TextCodec.encode_text(big_text, FileEncoding.UTF8)
 	var opening := Pending.start(vm.open_document)
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog == null:
 		return
-	dialog.complete(Requests.FileChoice.new("/home/tester/big.txt", FileEncoding.ANSI))
+	dialog.complete(FileChoice.create("/home/tester/big.txt", FileEncoding.ANSI))
 	await opening.wait()
 
 

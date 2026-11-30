@@ -226,9 +226,9 @@ func open_document() -> void:
 	# typed since the question was asked, such as while the Yes answer was still saving, is
 	# different text and was never agreed to, so it is left to ask.
 	var agreed := text.document_version() == asked_version
-	var request := DialogRequests.FileRequest.new(
+	var request := FileRequest.create(
 		DialogRequests.FileDialogMode.OPEN, _start_directory(), _encoding)
-	var choice: DialogRequests.FileChoice = await _show_modal(request)
+	var choice: FileChoice = await _show_modal(request)
 	if choice == null:
 		return
 	await _open_path(choice.path, asked_version if agreed else -1, choice.open_as)
@@ -241,10 +241,10 @@ func save() -> bool:
 
 
 func save_as() -> bool:
-	var request := DialogRequests.FileRequest.new(
+	var request := FileRequest.create(
 		DialogRequests.FileDialogMode.SAVE, _start_directory(), _encoding,
 		file_name() if not _path.is_empty() else "")
-	var choice: DialogRequests.FileChoice = await _show_modal(request)
+	var choice: FileChoice = await _show_modal(request)
 	if choice == null:
 		return false
 	if choice.path != _path and file_system.file_exists(choice.path):
@@ -259,7 +259,7 @@ func save_as() -> bool:
 
 
 func edit_page_setup() -> void:
-	var result: Variant = await _show_modal(DialogRequests.PageSetupRequest.new(_settings.page_setup))
+	var result: Variant = await _show_modal(PageSetupRequest.create(_settings.page_setup))
 	if result == null:
 		return
 	_settings = _settings.copy_with({"page_setup": result})
@@ -355,7 +355,7 @@ func show_find(replace: bool) -> void:
 		var selected := text.selected_document_text()
 		if not selected.contains("\n"):
 			_last_search = _last_search.copy_with({"query": selected})
-	_find = DialogRequests.FindState.new(replace)
+	_find = FindState.create(replace)
 	find_requested.emit()
 	changed.emit()
 
@@ -413,7 +413,7 @@ func replace_all_matches(options: SearchOptions, replacement: String) -> bool:
 
 
 func show_go_to() -> void:
-	var result: Variant = await _show_modal(DialogRequests.GoToRequest.new(caret_position().x))
+	var result: Variant = await _show_modal(GoToRequest.create(caret_position().x))
 	if result != null:
 		go_to_line(result)
 
@@ -447,7 +447,7 @@ func toggle_status_bar() -> void:
 
 
 func show_font() -> void:
-	var result: Variant = await _show_modal(DialogRequests.FontRequest.new(_settings.font))
+	var result: Variant = await _show_modal(FontRequest.create(_settings.font))
 	if result == null:
 		return
 	_settings = _settings.copy_with({"font": result})
@@ -459,12 +459,12 @@ func show_font() -> void:
 # ---- Help ----
 
 func show_about() -> void:
-	await _show_modal(DialogRequests.AboutRequest.new())
+	await _show_modal(AboutRequest.new())
 
 
 ## Help > Help Topics and F1. Lists the shortcuts the app really responds to.
 func show_help() -> void:
-	await _show_modal(DialogRequests.HelpRequest.new())
+	await _show_modal(HelpRequest.new())
 
 
 ## View > Dark Mode. The colours switch on the next frame and the choice is saved.
@@ -781,7 +781,7 @@ func _message(
 		title: String, message: String, icon: int, choices: Array[int],
 		still_wanted: Callable = Callable()) -> Variant:
 	return await _show_modal(
-		DialogRequests.MessageRequest.new(title, message, icon, choices), still_wanted)
+		MessageRequest.create(title, message, icon, choices), still_wanted)
 
 
 ## Shows one modal dialog and waits for its answer. Only one is shown at a time. A dialog
@@ -789,7 +789,7 @@ func _message(
 ## is open, instead of being refused. [param still_wanted] is asked once its turn has come:
 ## when it says no, because the request has been replaced meanwhile, the dialog is not shown
 ## and the answer is null, which counts as a cancel.
-func _show_modal(request: DialogRequests.Request, still_wanted: Callable = Callable()) -> Variant:
+func _show_modal(request: DialogRequest, still_wanted: Callable = Callable()) -> Variant:
 	if _modal_busy:
 		var turn := Turn.new()
 		_modal_waiters.append(turn)

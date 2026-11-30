@@ -2,7 +2,6 @@ extends TestCase
 ## The real screen driven as a user would: shortcuts, menus, Find and the caption. (Ported from
 ## the Flutter version's notepad_interaction_test.)
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 var rig: ViewModelRig
 var screen: NotepadScreen
@@ -62,7 +61,7 @@ func test_ctrl_n_after_typing_asks_to_save_and_no_discards_the_text() -> void:
 
 	await Sim.key(tree, KEY_N, {"ctrl": true})
 	await wait_frames(3)
-	assert_not_null(modal_of(rig.vm, Requests.MessageRequest))
+	assert_not_null(modal_of(rig.vm, MessageRequest))
 	assert_not_null(screen.modal_host)
 	await Sim.click(tree, Sim.center_of(_message_button("No")))
 	await wait_frames(2)

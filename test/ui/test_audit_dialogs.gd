@@ -3,7 +3,6 @@ extends TestCase
 ## paths, Go To, the Find and Replace dialogs, Page Setup, the combo box and dragging a dialog.
 ## Each test names its finding. (Ported from the Flutter version's audit_dialogs_test.)
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 const WINDOW := Vector2(600, 404)
 
@@ -120,7 +119,7 @@ func test_f08_a_folder_path_typed_into_save_as_opens_the_folder_it_does_not_save
 	await _start()
 	rig.file_system.directories["/home/tester/docs"] = true
 	var saving := await _open(vm.save_as)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 	var dialog := _dialog() as OpenSaveDialog
@@ -140,7 +139,7 @@ func test_f08_a_folder_path_typed_into_save_as_opens_the_folder_it_does_not_save
 func test_f08_a_name_that_is_not_a_folder_is_still_a_file_name() -> void:
 	await _start()
 	var saving := await _open(vm.save_as)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 	var dialog := _dialog() as OpenSaveDialog
@@ -149,7 +148,7 @@ func test_f08_a_name_that_is_not_a_folder_is_still_a_file_name() -> void:
 	await _enter()
 
 	assert_true(request.is_done)
-	var chosen: Requests.FileChoice = request.answer
+	var chosen: FileChoice = request.answer
 	if assert_not_null(chosen):
 		assert_eq(chosen.path, "/home/tester/notes.txt")
 	await _settle(saving)
@@ -159,7 +158,7 @@ func test_a_file_name_typed_after_entering_a_typed_folder_is_saved_in_that_folde
 	await _start()
 	rig.file_system.directories["/home/tester/docs"] = true
 	var saving := await _open(vm.save_as)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 	var dialog := _dialog() as OpenSaveDialog
@@ -170,7 +169,7 @@ func test_a_file_name_typed_after_entering_a_typed_folder_is_saved_in_that_folde
 	await _enter()
 
 	assert_true(request.is_done)
-	var chosen: Requests.FileChoice = request.answer
+	var chosen: FileChoice = request.answer
 	if assert_not_null(chosen):
 		assert_eq(chosen.path, "/home/tester/docs/a.txt")
 		assert_eq(chosen.encoding, FileEncoding.ANSI)
@@ -200,7 +199,7 @@ func test_f11_a_folder_that_cannot_be_listed_says_why_instead_of_looking_empty()
 	await _start()
 	rig.file_system.unreadable["/home/tester"] = "Permission denied"
 	var opening := await _open(vm.open_document)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 	var dialog := _dialog() as OpenSaveDialog
@@ -218,7 +217,7 @@ func test_f11_a_start_folder_that_has_been_deleted_falls_back_to_the_nearest_one
 	rig.file_system.missing_directories["/home/tester/gone/deeper"] = true
 	rig.file_system.missing_directories["/home/tester/gone"] = true
 	var opening := await _open(vm.open_document)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 	var dialog := _dialog() as OpenSaveDialog
@@ -357,7 +356,7 @@ func test_an_empty_go_to_box_keeps_the_dialog_open() -> void:
 	await _replace_text(dialog.line_box, "")
 	await _enter()
 
-	assert_true(vm.modal() is Requests.GoToRequest)
+	assert_true(vm.modal() is GoToRequest)
 	await _close(going)
 
 
@@ -484,7 +483,7 @@ func test_f06_enter_with_a_bad_margin_keeps_the_dialog_open_and_says_why() -> vo
 	await _replace_text(dialog.bottom_box, "6")
 	await _enter()
 
-	assert_true(vm.modal() is Requests.PageSetupRequest)
+	assert_true(vm.modal() is PageSetupRequest)
 	assert_true(dialog.error_label.visible)
 	assert_eq(dialog.error_label.text, "The top and bottom margins leave no room to print.")
 	await _close(setting_up)

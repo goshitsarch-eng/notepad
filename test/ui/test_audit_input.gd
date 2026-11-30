@@ -7,7 +7,6 @@ extends TestCase
 ## tests. They are about LongestLineMeter, which the Godot version does not have, because the
 ## engine's TextEdit measures its own lines.
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 ## A point on the blank part of the caption, between the title and the buttons.
 const _SPOT := Vector2(330, 15)

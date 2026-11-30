@@ -8,7 +8,6 @@ extends TestCase
 ## nodes scrollable. Here no control offers a scroll action: the caption, the resize edges and
 ## the size grip are plain controls that describe nothing, and the title bar is only named.
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 const WINDOW := Vector2(600, 404)
 

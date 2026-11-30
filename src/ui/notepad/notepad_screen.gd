@@ -210,7 +210,7 @@ func _sync_find_dialog() -> void:
 		find_dialog.queue_free()
 		find_dialog = null
 	if find_dialog == null:
-		find_dialog = FindDialog.new(vm, state.replace)
+		find_dialog = FindDialog.create(vm, state.replace)
 		add_child(find_dialog)
 		move_child(find_dialog, get_child_count() - 1)
 		find_dialog.place(size)
@@ -228,7 +228,7 @@ func _sync_modal_host() -> void:
 		return
 	if modal_host != null:
 		modal_host.queue_free()
-	modal_host = ModalDialogHost.new(request, vm)
+	modal_host = ModalDialogHost.create(request, vm)
 	add_child(modal_host)
 
 

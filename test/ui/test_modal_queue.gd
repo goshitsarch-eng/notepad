@@ -3,7 +3,6 @@ extends TestCase
 ## and counted as the answer No, so a file the user asked for silently did not open, or an
 ## error went unreported. (Ported from the Flutter version's modal_queue_test.)
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 ## A document this size is a large one for these tests, in place of 16 million characters.
 const LARGE_LIMIT := 1000
@@ -31,10 +30,10 @@ func _big() -> String:
 
 
 ## Starts opening [param file_path] with the read held back, then opens About on top.
-func _about_during_read(file_path: String) -> Requests.AboutRequest:
+func _about_during_read(file_path: String) -> AboutRequest:
 	vm.start(file_path)
 	Pending.start(vm.show_about)
-	return modal_of(vm, Requests.AboutRequest)
+	return modal_of(vm, AboutRequest)
 
 
 func test_an_error_found_while_about_is_open_is_shown_when_about_closes() -> void:
@@ -46,11 +45,11 @@ func test_an_error_found_while_about_is_open_is_shown_when_about_closes() -> voi
 	assert_true(vm.modal() == about, "About is still the one on screen")
 
 	about.complete(null)
-	var message: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var message: MessageRequest = modal_of(vm, MessageRequest)
 	if message == null:
 		return
 	assert_contains(message.text, "missing.txt")
-	message.complete(Requests.MessageChoice.OK)
+	message.complete(DialogRequests.MessageChoice.OK)
 	assert_null(vm.modal())
 
 
@@ -63,11 +62,11 @@ func test_the_question_about_a_large_file_waits_and_yes_opens_the_file() -> void
 	assert_true(vm.modal() == about)
 
 	about.complete(null)
-	var question: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var question: MessageRequest = modal_of(vm, MessageRequest)
 	if question == null:
 		return
 	assert_contains(question.text, "\"big.txt\" is large")
-	question.complete(Requests.MessageChoice.YES)
+	question.complete(DialogRequests.MessageChoice.YES)
 	assert_eq(rig.text().length(), _big().length())
 	assert_eq(vm.file_name(), "big.txt")
 	assert_null(vm.modal())
@@ -80,10 +79,10 @@ func test_the_question_about_a_large_file_waits_and_no_leaves_things_as_they_are
 		return
 	rig.documents.release_reads()
 	about.complete(null)
-	var question: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var question: MessageRequest = modal_of(vm, MessageRequest)
 	if question == null:
 		return
-	question.complete(Requests.MessageChoice.NO)
+	question.complete(DialogRequests.MessageChoice.NO)
 	assert_eq(rig.text().length(), 0)
 	assert_eq(vm.file_name(), "Untitled")
 
@@ -105,19 +104,19 @@ func test_a_yes_to_a_question_about_an_open_that_was_replaced_does_nothing() -> 
 	rig.documents.files["/big.txt"] = TextCodec.encode_text(_big(), FileEncoding.ANSI)
 	vm.start("/big.txt")
 	rig.documents.release_reads()
-	var question: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var question: MessageRequest = modal_of(vm, MessageRequest)
 	if question == null:
 		return
 	# Something else replaces the document while the question is on screen.
 	await vm.new_document()
-	question.complete(Requests.MessageChoice.YES)
+	question.complete(DialogRequests.MessageChoice.YES)
 	assert_eq(rig.text().length(), 0)
 	assert_eq(vm.file_name(), "Untitled")
 
 
 func test_dialogs_shown_one_after_another_each_get_their_turn() -> void:
 	var first := Pending.start(vm.show_about)
-	var about: Requests.AboutRequest = modal_of(vm, Requests.AboutRequest)
+	var about: AboutRequest = modal_of(vm, AboutRequest)
 	if about == null:
 		return
 	var second := Pending.start(vm.show_help)
@@ -125,11 +124,11 @@ func test_dialogs_shown_one_after_another_each_get_their_turn() -> void:
 	assert_true(vm.modal() == about)
 
 	about.complete(null)
-	var help: Requests.HelpRequest = modal_of(vm, Requests.HelpRequest)
+	var help: HelpRequest = modal_of(vm, HelpRequest)
 	if help == null:
 		return
 	help.complete(null)
-	var last: Requests.AboutRequest = modal_of(vm, Requests.AboutRequest)
+	var last: AboutRequest = modal_of(vm, AboutRequest)
 	if last == null:
 		return
 	assert_false(last == about, "the second About is a request of its own")
@@ -142,7 +141,7 @@ func test_dialogs_shown_one_after_another_each_get_their_turn() -> void:
 
 func test_a_dialog_asked_for_while_nothing_is_open_appears_at_once() -> void:
 	var shown := Pending.start(vm.show_about)
-	var about: Requests.AboutRequest = modal_of(vm, Requests.AboutRequest)
+	var about: AboutRequest = modal_of(vm, AboutRequest)
 	if about == null:
 		return
 	about.complete(null)

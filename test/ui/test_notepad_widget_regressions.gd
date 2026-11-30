@@ -7,7 +7,6 @@ extends TestCase
 ## on the colours the text control draws with, since Godot has no TextSpan to inspect, and the
 ## widget-tree finders (EditableText, XpScrollBar) became the engine's own nodes.
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 var rig: ViewModelRig
 var screen: NotepadScreen
@@ -126,7 +125,7 @@ func test_ctrl_a_in_the_find_box_does_not_select_the_document() -> void:
 func test_escape_cancels_a_dialog_even_when_focus_is_on_the_dialog() -> void:
 	var showing := Pending.start(rig.vm.show_about)
 	await wait_frames(3)
-	assert_not_null(modal_of(rig.vm, Requests.AboutRequest))
+	assert_not_null(modal_of(rig.vm, AboutRequest))
 
 	# Focus on the dialog itself, not on one of its fields.
 	var owner := tree.root.gui_get_focus_owner()
@@ -149,7 +148,7 @@ func test_a_message_box_is_drawn_over_the_find_dialog_and_takes_clicks() -> void
 	# No match, so the Cannot find message appears over the Find dialog.
 	rig.vm.find_next(SearchOptions.create("missing"))
 	await wait_frames(3)
-	assert_not_null(modal_of(rig.vm, Requests.MessageRequest))
+	assert_not_null(modal_of(rig.vm, MessageRequest))
 	assert_not_null(screen.modal_host)
 	assert_true(screen.modal_host.get_index() > screen.find_dialog.get_index(),
 		"the message box lies over the Find dialog")
@@ -181,7 +180,7 @@ func test_page_setup_keeps_the_dialog_open_for_a_bad_margin() -> void:
 	await Sim.click(tree, Sim.center_of(_find_button(dialog, "OK")))
 	await wait_frames(3)
 
-	assert_not_null(modal_of(rig.vm, Requests.PageSetupRequest))
+	assert_not_null(modal_of(rig.vm, PageSetupRequest))
 	assert_true(dialog.error_label.visible)
 	assert_eq(dialog.error_label.text, "The top and bottom margins leave no room to print.")
 

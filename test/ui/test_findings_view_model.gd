@@ -4,7 +4,6 @@ extends TestCase
 ## The dialog and focus parts (F-01 to F-03, and the focus half of F-04) need the widgets and
 ## are tested with the screen. (Ported from the Flutter version's findings_regression_test.)
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 var rig: ViewModelRig
 var vm: NotepadViewModel
@@ -38,10 +37,10 @@ func test_text_can_be_entered_after_file_new() -> void:
 	vm = rig.vm
 	rig.type_text("old")
 	var creating := Pending.start(vm.new_document)
-	var prompt: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var prompt: MessageRequest = modal_of(vm, MessageRequest)
 	if prompt == null:
 		return
-	prompt.complete(Requests.MessageChoice.NO)
+	prompt.complete(DialogRequests.MessageChoice.NO)
 	await creating.wait()
 
 	rig.type_text("abc")
@@ -68,10 +67,10 @@ func test_edits_made_during_the_load_are_kept_and_the_save_prompt_decides() -> v
 
 	rig.documents.release_reads()
 
-	var prompt: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var prompt: MessageRequest = modal_of(vm, MessageRequest)
 	if prompt == null:
 		return
-	prompt.complete(Requests.MessageChoice.CANCEL)
+	prompt.complete(DialogRequests.MessageChoice.CANCEL)
 	assert_eq(rig.text(), "typed")
 	assert_eq(vm.file_name(), "Untitled")
 
