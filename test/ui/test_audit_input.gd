@@ -32,7 +32,7 @@ func after_each() -> void:
 ## since the headless window cannot be resized.
 func _open(window_size: Variant) -> void:
 	if window_size == null:
-		screen = NotepadScreen.new(rig.vm)
+		screen = NotepadScreen.create(rig.vm)
 		tree.root.add_child(screen)
 	else:
 		_holder = Control.new()
@@ -40,7 +40,7 @@ func _open(window_size: Variant) -> void:
 		_holder.position = Vector2.ZERO
 		_holder.size = window_size
 		tree.root.add_child(_holder)
-		screen = NotepadScreen.new(rig.vm)
+		screen = NotepadScreen.create(rig.vm)
 		_holder.add_child(screen)
 	await wait_frames(3)
 

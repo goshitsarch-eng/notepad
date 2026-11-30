@@ -21,6 +21,7 @@
 #include "ui/notepad/notepad_menus.h"
 
 // The window
+#include "ui/notepad/notepad_screen.h"
 #include "ui/notepad/notepad_view_model.h"
 
 using namespace godot;
@@ -61,4 +62,5 @@ void register_notepad_types() {
 	// The window
 	GDREGISTER_CLASS(NotepadModalTurn);
 	GDREGISTER_CLASS(NotepadViewModel);
+	GDREGISTER_CLASS(NotepadScreen);
 }
