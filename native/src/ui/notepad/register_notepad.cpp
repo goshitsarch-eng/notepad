@@ -20,6 +20,9 @@
 #include "ui/notepad/dialogs/page_setup_dialog.h"
 #include "ui/notepad/notepad_menus.h"
 
+// The window
+#include "ui/notepad/notepad_view_model.h"
+
 using namespace godot;
 
 void register_notepad_types() {
@@ -54,4 +57,8 @@ void register_notepad_types() {
 	GDREGISTER_CLASS(FindDialog);
 	GDREGISTER_CLASS(OpenSaveDialog);
 	GDREGISTER_CLASS(ModalDialogHost);
+
+	// The window
+	GDREGISTER_CLASS(NotepadModalTurn);
+	GDREGISTER_CLASS(NotepadViewModel);
 }

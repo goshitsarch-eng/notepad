@@ -30,7 +30,7 @@ func _ready() -> void:
 		else:
 			window.move_to_center()
 
-	view_model = NotepadViewModel.new(dependencies, settings)
+	view_model = NotepadViewModel.create(dependencies, settings)
 	screen = NotepadScreen.new(view_model)
 	add_child(screen)
 	var cmd := _command_line_options()

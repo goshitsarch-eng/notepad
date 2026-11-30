@@ -10,7 +10,7 @@ namespace godot {
 
 namespace {
 
-// The view model is GDScript for now, so its methods are reached by name.
+// The view model is passed as an Object, so its methods are reached by name.
 bool ask(Object *p_vm, const StringName &p_method) {
 	return p_vm->call(p_method);
 }
