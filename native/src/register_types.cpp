@@ -19,6 +19,8 @@ void register_ui_core_types();
 void register_notepad_types();
 void unregister_domain_types();
 void unregister_data_types();
+void unregister_theme_types();
+void unregister_ui_core_types();
 
 void initialize_notepad_module(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
@@ -38,6 +40,10 @@ void uninitialize_notepad_module(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
 	}
+	// Static caches (fonts, themes, textures, regexes) are dropped here, in the reverse order
+	// of registration, before the engine reports the resources still in use at exit.
+	unregister_ui_core_types();
+	unregister_theme_types();
 	unregister_data_types();
 	unregister_domain_types();
 }

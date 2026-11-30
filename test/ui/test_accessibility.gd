@@ -19,7 +19,7 @@ var screen: NotepadScreen
 
 func before_each() -> void:
 	Clipboard.set_text("")
-	XpColors.dark = false
+	XpColors.set_dark(false)
 	rig = ViewModelRig.new()
 	vm = rig.vm
 	screen = NotepadScreen.new(vm)
@@ -372,11 +372,11 @@ func test_the_window_behind_an_open_dialog_is_hidden_from_assistive_technology()
 func test_nothing_is_hidden_once_the_dialog_is_gone() -> void:
 	Pending.start(vm.show_about)
 	await _frames()
-	assert_not_null(XpAccessibility.modal_root)
+	assert_not_null(XpAccessibility.get_modal_root())
 
 	vm.modal().complete(true)
 	await _frames()
-	assert_null(XpAccessibility.modal_root)
+	assert_null(XpAccessibility.get_modal_root())
 	for entry in _all():
 		assert_false(entry["hidden"], str(entry.get("name")))
 
@@ -389,7 +389,7 @@ func test_the_title_bar_is_named_and_can_be_pressed_by_nothing() -> void:
 
 func test_the_list_of_a_dialog_rows_follow_its_scroll_position() -> void:
 	# A row scrolled out of view lies outside the box, so a reader does not offer it as on screen.
-	var box := XpListBox.new(PackedStringArray(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]), 40.0)
+	var box := XpListBox.create(PackedStringArray(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]), 40.0)
 	tree.root.add_child(box)
 	box.size = Vector2(100, 40)
 	await wait_frames(2)

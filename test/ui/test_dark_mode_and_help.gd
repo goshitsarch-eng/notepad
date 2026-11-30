@@ -17,7 +17,7 @@ var screen: NotepadScreen
 
 func before_each() -> void:
 	Clipboard.set_text("")
-	XpColors.dark = false
+	XpColors.set_dark(false)
 	rig = ViewModelRig.new()
 	screen = NotepadScreen.new(rig.vm)
 	tree.root.add_child(screen)
@@ -30,22 +30,22 @@ func after_each() -> void:
 	screen.queue_free()
 	await wait_frames(2)
 	rig.dispose()
-	XpColors.dark = false
+	XpColors.set_dark(false)
 	XpTheme.refresh()
 
 
 ## The centre of the label of menu [param index] in the menu bar.
 func _label_center(index: int) -> Vector2:
 	var span := screen.menu_bar.label_span(index)
-	return screen.menu_bar.get_global_rect().position + Vector2(span.x + span.y / 2.0, XpMetrics.MENU_BAR_HEIGHT / 2.0)
+	return screen.menu_bar.get_global_rect().position + Vector2(span.x + span.y / 2.0, XpMetrics.menu_bar_height() / 2.0)
 
 
 ## The centre of the row at [param index] of the open popup, in window coordinates.
 func _row_center(index: int) -> Vector2:
 	var top := 3.0
 	for position in range(index):
-		top += XpMenuLayout.SEPARATOR_HEIGHT if screen.popup.items[position].is_separator else XpMetrics.MENU_ROW_HEIGHT
-	return screen.popup.get_global_rect().position + Vector2(40, top + XpMetrics.MENU_ROW_HEIGHT / 2.0)
+		top += XpMenuLayout.separator_height() if screen.popup.items[position].is_separator else XpMetrics.menu_row_height()
+	return screen.popup.get_global_rect().position + Vector2(40, top + XpMetrics.menu_row_height() / 2.0)
 
 
 func _find_button(root: Node, label: String) -> XpButton:
@@ -73,18 +73,18 @@ func _choose(menu: int, item_label: String) -> void:
 
 func test_view_dark_mode_switches_the_palette_on_and_off() -> void:
 	assert_false(rig.vm.dark_mode())
-	assert_false(XpColors.dark)
+	assert_false(XpColors.get_dark())
 
 	await _choose(3, "Dark Mode")
 	assert_true(rig.vm.dark_mode())
-	assert_true(XpColors.dark)
+	assert_true(XpColors.get_dark())
 	# The choice is kept for the next run.
 	assert_not_null(rig.settings.saved)
 	assert_true(rig.settings.saved.dark_mode)
 
 	await _choose(3, "Dark Mode")
 	assert_false(rig.vm.dark_mode())
-	assert_false(XpColors.dark)
+	assert_false(XpColors.get_dark())
 	assert_false(rig.settings.saved.dark_mode)
 
 
@@ -116,7 +116,7 @@ func test_dark_mode_from_the_saved_settings_starts_the_window_dark() -> void:
 	await wait_frames(3)
 
 	assert_true(rig.vm.dark_mode())
-	assert_true(XpColors.dark)
+	assert_true(XpColors.get_dark())
 	assert_eq(rig.vm.text.get_theme_color("background_color"), XpColors.paper())
 
 

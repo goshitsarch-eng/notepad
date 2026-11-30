@@ -8,7 +8,7 @@ var _ok: XpButton
 
 
 func _init(about_request: DialogRequests.AboutRequest) -> void:
-	super("About Notepad", 330.0)
+	init_dialog("About Notepad", 330.0)
 	request = about_request
 	close_requested.connect(cancel)
 	icon = Control.new()
@@ -25,7 +25,7 @@ func _init(about_request: DialogRequests.AboutRequest) -> void:
 		Ui.spacer(0, 4),
 		Ui.label("Not affiliated with Microsoft."),
 	])
-	_ok = XpButton.new("OK", true)
+	_ok = XpButton.create("OK", true)
 	_ok.pressed.connect(cancel)
 	set_content(Ui.vbox([
 		Ui.hbox([icon, Ui.spacer(12), details]), Ui.spacer(0, 16), Ui.centered(_ok)]))

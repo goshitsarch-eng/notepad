@@ -17,14 +17,14 @@ var _size: float
 
 
 func _init(font_request: DialogRequests.FontRequest) -> void:
-	super("Font", 500.0)
+	init_dialog("Font", 500.0)
 	request = font_request
 	close_requested.connect(cancel)
 	_family = request.initial.family
 	_style = request.initial.style
 	_size = request.initial.size_points
 
-	family_list = XpListBox.new(PackedStringArray(EditorFont.families()), 150.0)
+	family_list = XpListBox.create(PackedStringArray(EditorFont.families()), 150.0)
 	family_list.accessible_name = "Font"
 	family_list.selected = EditorFont.families().find(_family)
 	family_list.changed.connect(func(index: int) -> void:
@@ -35,7 +35,7 @@ func _init(font_request: DialogRequests.FontRequest) -> void:
 	var style_labels := PackedStringArray()
 	for style in FontFaceStyle.all():
 		style_labels.append(FontFaceStyle.label(style))
-	style_list = XpListBox.new(style_labels, 150.0)
+	style_list = XpListBox.create(style_labels, 150.0)
 	style_list.accessible_name = "Font style"
 	style_list.selected = FontFaceStyle.all().find(_style)
 	style_list.changed.connect(func(index: int) -> void:
@@ -46,13 +46,13 @@ func _init(font_request: DialogRequests.FontRequest) -> void:
 	var size_labels := PackedStringArray()
 	for size in EditorFont.sizes():
 		size_labels.append(str(size))
-	size_list = XpListBox.new(size_labels, 150.0)
+	size_list = XpListBox.create(size_labels, 150.0)
 	size_list.accessible_name = "Size"
 	size_list.selected = _size_index(_size)
 	size_list.changed.connect(func(index: int) -> void: _pick_size(float(EditorFont.sizes()[index])))
 	size_list.activated.connect(func(_index: int) -> void: submit())
 
-	size_box = XpTextBox.new("0123456789.")
+	size_box = XpTextBox.create("0123456789.")
 	size_box.accessible_name = "Size"
 	size_box.text = _format(_size)
 	size_box.text_submitted.connect(_typed_size)
@@ -61,9 +61,9 @@ func _init(font_request: DialogRequests.FontRequest) -> void:
 	var style_column := Ui.expand(Ui.captioned("Font style:", style_list), 5.0)
 	var size_column := Ui.expand(Ui.vbox([
 		Ui.label("Size:"), Ui.spacer(0, 4), size_box, Ui.spacer(0, 4), size_list]), 3.0)
-	var ok := XpButton.new("OK", true)
+	var ok := XpButton.create("OK", true)
 	ok.pressed.connect(submit)
-	var cancel_button := XpButton.new("Cancel")
+	var cancel_button := XpButton.create("Cancel")
 	cancel_button.pressed.connect(cancel)
 	var buttons := Ui.vbox([ok, Ui.spacer(0, 6), cancel_button])
 	var lists := Ui.hbox([
@@ -74,11 +74,11 @@ func _init(font_request: DialogRequests.FontRequest) -> void:
 	sample.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sample.clip_contents = true
 	sample.draw.connect(_draw_sample)
-	var sample_group := Ui.expand(XpGroupBox.new("Sample", sample))
+	var sample_group := Ui.expand(XpGroupBox.create("Sample", sample))
 
 	# The editor draws every font the same way and has no character set to pick, so the box
 	# shows the one script and cannot be opened.
-	script_combo = XpComboBox.new(PackedStringArray(["Western"]), 120.0)
+	script_combo = XpComboBox.create(PackedStringArray(["Western"]), 120.0)
 	script_combo.enabled = false
 	script_combo.accessible_name = "Script"
 	var script_column := Ui.vbox([Ui.label("Script:"), Ui.spacer(0, 4), script_combo])

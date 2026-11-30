@@ -32,14 +32,14 @@ func _click_text() -> void:
 func _row_center(index: int) -> Vector2:
 	var top := 3.0
 	for position in range(index):
-		top += XpMenuLayout.SEPARATOR_HEIGHT if screen.popup.items[position].is_separator else XpMetrics.MENU_ROW_HEIGHT
-	return screen.popup.get_global_rect().position + Vector2(40, top + XpMetrics.MENU_ROW_HEIGHT / 2.0)
+		top += XpMenuLayout.separator_height() if screen.popup.items[position].is_separator else XpMetrics.menu_row_height()
+	return screen.popup.get_global_rect().position + Vector2(40, top + XpMetrics.menu_row_height() / 2.0)
 
 
 ## The centre of the label of menu [param index] in the menu bar.
 func _label_center(index: int) -> Vector2:
 	var span := screen.menu_bar.label_span(index)
-	return screen.menu_bar.get_global_rect().position + Vector2(span.x + span.y / 2.0, XpMetrics.MENU_BAR_HEIGHT / 2.0)
+	return screen.menu_bar.get_global_rect().position + Vector2(span.x + span.y / 2.0, XpMetrics.menu_bar_height() / 2.0)
 
 
 func _message_button(label: String) -> XpButton:

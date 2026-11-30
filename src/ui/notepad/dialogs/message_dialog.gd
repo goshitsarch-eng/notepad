@@ -8,7 +8,7 @@ var _buttons: Array[XpButton] = []
 
 
 func _init(message_request: DialogRequests.MessageRequest) -> void:
-	super(message_request.title, 340.0)
+	init_dialog(message_request.title, 340.0)
 	request = message_request
 	alert = true
 	close_requested.connect(cancel)
@@ -30,7 +30,7 @@ func _init(message_request: DialogRequests.MessageRequest) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	for index in range(request.choices.size()):
 		var choice := request.choices[index]
-		var button := XpButton.new(_label(choice), index == 0)
+		var button := XpButton.create(_label(choice), index == 0)
 		button.pressed.connect(func() -> void: request.complete(choice))
 		_buttons.append(button)
 		row.add_child(button)

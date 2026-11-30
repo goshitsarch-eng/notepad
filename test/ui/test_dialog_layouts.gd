@@ -111,8 +111,8 @@ func _verify(dialog: XpDialogWindow, title: String, type: Variant, expected_butt
 			assert_false(button.is_default, "%s: only %s is the default button" % [title, buttons[default_index].label])
 		var box := button.get_global_rect()
 		assert_true(frame.encloses(box), "%s: button %s lies outside the dialog" % [title, button.label])
-		var minimum_width := 40.0 if button.label == "Up" else XpMetrics.BUTTON_WIDTH
-		assert_true(button.size.x >= minimum_width and button.size.y >= XpMetrics.BUTTON_HEIGHT,
+		var minimum_width := 40.0 if button.label == "Up" else XpMetrics.button_width()
+		assert_true(button.size.x >= minimum_width and button.size.y >= XpMetrics.button_height(),
 			"%s: button %s is too small (%s)" % [title, button.label, button.size])
 		if window.encloses(frame):
 			assert_true(window.encloses(box), "%s: button %s lies outside the window" % [title, button.label])

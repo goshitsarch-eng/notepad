@@ -6,7 +6,7 @@ extends RefCounted
 
 static func build(vm: NotepadViewModel) -> Array[XpMenu]:
 	var menus: Array[XpMenu] = []
-	menus.append(XpMenu.new("&File", [
+	menus.append(XpMenu.create("&File", [
 		XpMenuItem.make("&New", "Ctrl+N", true, false, false, vm.new_document),
 		XpMenuItem.make("&Open...", "Ctrl+O", true, false, false, vm.open_document),
 		XpMenuItem.make("&Save", "Ctrl+S", true, false, false, vm.save),
@@ -17,7 +17,7 @@ static func build(vm: NotepadViewModel) -> Array[XpMenu]:
 		XpMenuItem.separator(),
 		XpMenuItem.make("E&xit", "", true, false, false, vm.request_exit),
 	] as Array[XpMenuItem]))
-	menus.append(XpMenu.new("&Edit", [
+	menus.append(XpMenu.create("&Edit", [
 		XpMenuItem.make("&Undo", "Ctrl+Z", vm.can_undo(), false, false, vm.undo),
 		XpMenuItem.separator(),
 		XpMenuItem.make("Cu&t", "Ctrl+X", vm.has_selection(), false, false, vm.cut),
@@ -33,16 +33,16 @@ static func build(vm: NotepadViewModel) -> Array[XpMenu]:
 		XpMenuItem.make("Select &All", "Ctrl+A", vm.has_text(), false, false, vm.select_all),
 		XpMenuItem.make("Time/&Date", "F5", true, false, false, vm.insert_time_date),
 	] as Array[XpMenuItem]))
-	menus.append(XpMenu.new("F&ormat", [
+	menus.append(XpMenu.create("F&ormat", [
 		XpMenuItem.make("&Word Wrap", "", true, vm.word_wrap(), true, vm.toggle_word_wrap),
 		XpMenuItem.make("&Font...", "", true, false, false, vm.show_font),
 	] as Array[XpMenuItem]))
-	menus.append(XpMenu.new("&View", [
+	menus.append(XpMenu.create("&View", [
 		XpMenuItem.make("&Status Bar", "", not vm.word_wrap(), vm.status_bar_checked(), true, vm.toggle_status_bar),
 		XpMenuItem.separator(),
 		XpMenuItem.make("&Dark Mode", "", true, vm.dark_mode(), true, vm.toggle_dark_mode),
 	] as Array[XpMenuItem]))
-	menus.append(XpMenu.new("&Help", [
+	menus.append(XpMenu.create("&Help", [
 		XpMenuItem.make("&Help Topics", "F1", true, false, false, vm.show_help),
 		XpMenuItem.separator(),
 		XpMenuItem.make("&About Notepad", "", true, false, false, vm.show_about),

@@ -30,7 +30,7 @@ func _init(control: XpTextEdit = null) -> void:
 		_document_bar.theme = XpTheme.shared()
 		_document_bar.step = 1.0
 		_document_bar.visible = false
-		Ui.anchor(_document_bar, Vector4(1, 0, 1, 1), Vector4(-1.0 - XpMetrics.SCROLLBAR, 1, -1, -1))
+		Ui.anchor(_document_bar, Vector4(1, 0, 1, 1), Vector4(-1.0 - XpMetrics.scrollbar(), 1, -1, -1))
 		_document_bar.value_changed.connect(_on_document_bar_changed)
 		add_child(_document_bar)
 		_on_windowed_changed(text_edit.is_windowed())
@@ -65,7 +65,7 @@ func _update_corner() -> void:
 	var across := text_edit.get_h_scroll_bar().visible
 	_corner.visible = text_edit.get_v_scroll_bar().visible and across
 	# The bar of a large document stops above the horizontal bar, as the control's own would.
-	_document_bar.offset_bottom = -1.0 - (XpMetrics.SCROLLBAR if across else 0.0)
+	_document_bar.offset_bottom = -1.0 - (XpMetrics.scrollbar() if across else 0.0)
 
 
 ## A large document hides the control's own vertical bar, which reaches only its window, and
