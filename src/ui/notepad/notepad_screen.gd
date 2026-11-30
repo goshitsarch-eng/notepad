@@ -55,7 +55,7 @@ func _init(view_model: NotepadViewModel) -> void:
 		XpMetrics.frame(), _BAR_TOP, -XpMetrics.frame(), _POPUP_TOP))
 	add_child(menu_bar)
 
-	editor = XpEditor.new(vm.text)
+	editor = XpEditor.create(vm.text)
 	# A single row of paper colour lies between the menu bar and the edit control.
 	Ui.anchor(editor, Vector4(0, 0, 1, 1), Vector4(
 		XpMetrics.frame(), _POPUP_TOP + 1.0, -XpMetrics.frame(), -XpMetrics.frame()))
