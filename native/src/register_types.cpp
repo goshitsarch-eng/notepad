@@ -2,6 +2,9 @@
 // dependency order: a class must be registered after the class it extends.
 #include "register_types.h"
 
+#include "core/async.h"
+#include "core/async_probe.h"
+
 #include <gdextension_interface.h>
 #include <godot_cpp/core/defs.hpp>
 #include <godot_cpp/godot.hpp>
@@ -19,6 +22,8 @@ void initialize_notepad_module(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
 	}
+	GDREGISTER_CLASS(AsyncCall);
+	GDREGISTER_CLASS(AsyncProbe);
 	register_domain_types();
 	register_data_types();
 	register_config_types();

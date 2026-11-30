@@ -9,6 +9,10 @@ import os
 ARGUMENTS.setdefault("custom_api_file", os.path.join(Dir("#").abspath, "api", "extension_api.json"))
 env = SConscript("godot-cpp/SConstruct")
 
+# Our sources use C++20 coroutines (src/core/async.h); godot-cpp itself stays on its default.
+env = env.Clone()
+env["CXXFLAGS"] = [f for f in env["CXXFLAGS"] if not str(f).startswith("-std=") and not str(f).startswith("/std:")]
+env.Append(CXXFLAGS=["/std:c++20"] if env.get("is_msvc", False) else ["-std=c++20"])
 env.Append(CPPPATH=["src/"])
 sources = []
 for root, _dirs, files in os.walk("src"):
