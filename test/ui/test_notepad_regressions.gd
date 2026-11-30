@@ -53,8 +53,8 @@ func test_a_window_dragged_below_the_minimum_is_brought_back_to_it() -> void:
 	rig.window.resized.emit()
 	await wait_seconds(0.3)
 
-	assert_eq(rig.window.size.x, NotepadSettings.MINIMUM_WINDOW_WIDTH)
-	assert_eq(rig.window.size.y, NotepadSettings.MINIMUM_WINDOW_HEIGHT)
+	assert_eq(rig.window.size.x, NotepadSettings.minimum_window_width())
+	assert_eq(rig.window.size.y, NotepadSettings.minimum_window_height())
 
 
 func test_a_resize_that_is_still_going_does_not_act_until_it_settles() -> void:
@@ -80,7 +80,7 @@ func test_a_resize_that_is_still_going_does_not_act_until_it_settles() -> void:
 			# Still inside the settle window, so the size has not been corrected yet.
 			assert_eq(rig.window.size.x, 300.0)
 			await wait_seconds(0.25)
-			assert_eq(rig.window.size.x, NotepadSettings.MINIMUM_WINDOW_WIDTH)
+			assert_eq(rig.window.size.x, NotepadSettings.minimum_window_width())
 			proved = true
 			break
 		await wait_seconds(0.3)

@@ -120,7 +120,7 @@ func test_the_parts_that_time_date_joins_are_available_alone() -> void:
 
 
 func test_the_pdf_is_produced_for_a_short_document_with_every_kind_of_header_code() -> void:
-	var setup := PageSetup.new("&lLeft&c&f&r&d", "Page &p of text &&")
+	var setup := PageSetup.create("&lLeft&c&f&r&d", "Page &p of text &&")
 	var bytes := PdfBuilder.build("one\ntwo\n\tthree", "notes.txt", setup, MOMENT)
 	assert_true(_starts_with_pdf_marker(bytes), "starts with %PDF-")
 	assert_true(_ends_with_eof(bytes), "ends with %%EOF")
@@ -169,7 +169,7 @@ func test_runs_to_several_pages_for_a_long_document_and_keeps_its_page_count_in_
 
 
 func test_an_empty_document_still_prints_one_page() -> void:
-	var bytes := PdfBuilder.build("", "Untitled", PageSetup.new("", ""), MOMENT)
+	var bytes := PdfBuilder.build("", "Untitled", PageSetup.create("", ""), MOMENT)
 	assert_true(_starts_with_pdf_marker(bytes), "starts with %PDF-")
 	assert_true(_ends_with_eof(bytes), "ends with %%EOF")
 	assert_eq(_page_count(bytes), 1)

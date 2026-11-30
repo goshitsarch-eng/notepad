@@ -7,3 +7,6 @@ using namespace godot;
 void register_data_types() {
 	GDREGISTER_CLASS(Clipboard);
 }
+
+void unregister_data_types() {
+}

@@ -26,27 +26,27 @@ func _init(window: Window = null) -> void:
 static func detect_scale(
 		screen: int = -1, override_scale: float = 0.0, os_name: String = "",
 		native_scale: float = -1.0, dpi: int = -1, environment: Variant = null) -> float:
-	if is_finite(override_scale) and override_scale >= NotepadSettings.MINIMUM_UI_SCALE \
-			and override_scale <= NotepadSettings.MAXIMUM_UI_SCALE:
+	if is_finite(override_scale) and override_scale >= NotepadSettings.minimum_ui_scale() \
+			and override_scale <= NotepadSettings.maximum_ui_scale():
 		return override_scale
 	var raw_scale := native_scale
 	if raw_scale <= 0.0:
 		raw_scale = DisplayServer.screen_get_scale(screen) if screen >= 0 else DisplayServer.screen_get_scale()
 	if is_finite(raw_scale) and raw_scale > 1.0:
-		return clampf(raw_scale, 1.0, NotepadSettings.MAXIMUM_UI_SCALE)
+		return clampf(raw_scale, 1.0, NotepadSettings.maximum_ui_scale())
 	var platform := OS.get_name() if os_name.is_empty() else os_name
 	if platform == "Windows":
 		var screen_dpi := dpi if dpi > 0 else (
 			DisplayServer.screen_get_dpi(screen) if screen >= 0 else DisplayServer.screen_get_dpi())
 		if screen_dpi > 96:
-			return clampf(float(screen_dpi) / 96.0, 1.0, NotepadSettings.MAXIMUM_UI_SCALE)
+			return clampf(float(screen_dpi) / 96.0, 1.0, NotepadSettings.maximum_ui_scale())
 	elif platform == "Linux":
 		for key in ["GDK_DPI_SCALE", "QT_SCALE_FACTOR", "GDK_SCALE"]:
 			var text: String = str(environment.get(key, "")) if environment is Dictionary else OS.get_environment(key)
 			if text.is_valid_float():
 				var parsed := text.to_float()
-				if is_finite(parsed) and parsed >= NotepadSettings.MINIMUM_UI_SCALE \
-						and parsed <= NotepadSettings.MAXIMUM_UI_SCALE:
+				if is_finite(parsed) and parsed >= NotepadSettings.minimum_ui_scale() \
+						and parsed <= NotepadSettings.maximum_ui_scale():
 					return parsed
 	return maxf(raw_scale if is_finite(raw_scale) else 1.0, 1.0)
 
@@ -65,8 +65,8 @@ func _apply_scale(scale: float) -> void:
 		return
 	_window.content_scale_factor = scale
 	_window.min_size = Vector2i(
-		roundi(NotepadSettings.MINIMUM_WINDOW_WIDTH * scale),
-		roundi(NotepadSettings.MINIMUM_WINDOW_HEIGHT * scale))
+		roundi(NotepadSettings.minimum_window_width() * scale),
+		roundi(NotepadSettings.minimum_window_height() * scale))
 
 
 func _scale() -> float:

@@ -186,7 +186,7 @@ func test_the_tallest_popup_ends_above_the_bottom_frame_at_the_minimum_height() 
 	var popup_top := XpMetrics.CAPTION_HEIGHT + XpMetrics.MENU_BAR_HEIGHT
 	for menu in NotepadMenus.build(rig.vm):
 		var bottom := popup_top + XpMenuLayout.popup_height(menu.items)
-		assert_true(bottom + XpMetrics.FRAME <= NotepadSettings.MINIMUM_WINDOW_HEIGHT,
+		assert_true(bottom + XpMetrics.FRAME <= NotepadSettings.minimum_window_height(),
 			"the %s menu would be cut off in the smallest window" % menu.label)
 
 
@@ -196,14 +196,14 @@ func test_the_edit_menu_shows_its_last_item_at_the_minimum_window_size() -> void
 	await wait_frames(2)
 	rig.dispose()
 	rig = ViewModelRig.new()
-	await _open(Vector2(NotepadSettings.MINIMUM_WINDOW_WIDTH, NotepadSettings.MINIMUM_WINDOW_HEIGHT))
+	await _open(Vector2(NotepadSettings.minimum_window_width(), NotepadSettings.minimum_window_height()))
 
 	rig.vm.open_menu_at(1, true)
 	await wait_frames(3)
 
 	assert_not_null(screen.popup)
 	var popup := screen.popup.get_global_rect()
-	assert_true(popup.end.y <= NotepadSettings.MINIMUM_WINDOW_HEIGHT - XpMetrics.FRAME,
+	assert_true(popup.end.y <= NotepadSettings.minimum_window_height() - XpMetrics.FRAME,
 		"the popup ends at %s" % popup.end.y)
 	# Time/Date is the last row, above the popup's bottom padding.
 	var items := screen.items_of(1)
@@ -216,8 +216,8 @@ func test_the_edit_menu_shows_its_last_item_at_the_minimum_window_size() -> void
 
 func test_the_minimum_size_is_enforced_when_a_settings_file_asks_for_less() -> void:
 	var settings := NotepadSettings.from_json({"windowWidth": 300.0, "windowHeight": 200.0})
-	assert_eq(settings.window_height, NotepadSettings.MINIMUM_WINDOW_HEIGHT)
-	assert_eq(settings.window_width, NotepadSettings.MINIMUM_WINDOW_WIDTH)
+	assert_eq(settings.window_height, NotepadSettings.minimum_window_height())
+	assert_eq(settings.window_width, NotepadSettings.minimum_window_width())
 
 
 # ---- F-25 ----

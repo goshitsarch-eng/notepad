@@ -157,7 +157,7 @@ func test_find_next_selects_each_match_then_reports_when_none_is_left() -> void:
 	rig.type_text("one two one")
 	vm.text.deselect()
 	vm.text.set_caret_column(0)
-	var options := SearchOptions.new("one")
+	var options := SearchOptions.create("one")
 
 	assert_true(vm.find_next(options))
 	assert_eq(vm.text.get_selected_text(), "one")
@@ -177,14 +177,14 @@ func test_find_next_selects_each_match_then_reports_when_none_is_left() -> void:
 
 func test_replace_all_reports_the_count_and_rewrites_the_text() -> void:
 	rig.type_text("a a a")
-	assert_true(vm.replace_all_matches(SearchOptions.new("a"), "b"))
+	assert_true(vm.replace_all_matches(SearchOptions.create("a"), "b"))
 	assert_eq(rig.text(), "b b b")
 
 
 func test_replace_swaps_a_selected_match_then_moves_to_the_next_one() -> void:
 	rig.type_text("x x")
 	rig.select(0, 1)
-	assert_true(vm.replace_current(SearchOptions.new("x"), "y"))
+	assert_true(vm.replace_current(SearchOptions.create("x"), "y"))
 	assert_eq(rig.text(), "y x")
 	assert_eq(vm.text.get_selection_from_column(), 2)
 
@@ -245,7 +245,7 @@ func test_losing_window_focus_closes_an_open_menu() -> void:
 func test_find_next_is_enabled_only_after_a_search_has_been_made() -> void:
 	assert_eq(vm.last_search().query, "")
 	rig.type_text("abc")
-	vm.find_next(SearchOptions.new("b"))
+	vm.find_next(SearchOptions.create("b"))
 	assert_eq(vm.last_search().query, "b")
 
 
