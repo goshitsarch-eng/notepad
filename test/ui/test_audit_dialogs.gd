@@ -180,7 +180,7 @@ func test_a_file_name_typed_after_entering_a_typed_folder_is_saved_in_that_folde
 func test_entering_a_folder_from_the_list_keeps_the_file_name_that_was_typed() -> void:
 	await _start()
 	rig.file_system.listings["/home/tester"] = [
-		DirectoryEntry.new("docs", "/home/tester/docs", true, 0, 0)]
+		DirectoryEntry.create("docs", "/home/tester/docs", true, 0, 0)]
 	var saving := await _open(vm.save_as)
 	var dialog := _dialog() as OpenSaveDialog
 	await _replace_text(dialog.name_box, "report")
@@ -367,7 +367,7 @@ func test_f09_the_last_search_text_is_selected_when_find_opens() -> void:
 	await _start()
 	rig.type_text("the fox jumps")
 	rig.select(0, 0)
-	vm.find_next(SearchOptions.new("fox"))
+	vm.find_next(SearchOptions.create("fox"))
 	vm.show_find(false)
 	await wait_frames(3)
 
@@ -382,7 +382,7 @@ func test_f17_replace_searches_down_even_after_an_earlier_find_went_up() -> void
 	await _start()
 	rig.type_text("a b a b a")
 	rig.select(9, 9)
-	vm.find_next(SearchOptions.new("b", false, false, false))
+	vm.find_next(SearchOptions.create("b", false, false, false))
 	assert_false(vm.last_search().forward)
 
 	vm.show_find(true)
@@ -554,12 +554,12 @@ func test_f20_the_dialog_follows_the_pointer_back_at_once_with_no_dead_zone() ->
 
 func test_f20_a_dialog_taller_than_the_window_starts_with_its_title_bar_at_the_top_edge() -> void:
 	# Open wants about 380 px, and the smallest window is 310.
-	await _start(null, Vector2(NotepadSettings.MINIMUM_WINDOW_WIDTH, NotepadSettings.MINIMUM_WINDOW_HEIGHT))
+	await _start(null, Vector2(NotepadSettings.minimum_window_width(), NotepadSettings.minimum_window_height()))
 	var opening := await _open(vm.open_document)
 	var dialog := _dialog()
 
 	var frame := dialog.get_global_rect()
-	assert_true(frame.size.y > NotepadSettings.MINIMUM_WINDOW_HEIGHT, "the dialog is taller than this window")
+	assert_true(frame.size.y > NotepadSettings.minimum_window_height(), "the dialog is taller than this window")
 	assert_eq(frame.position.y, 0.0)
 	# The Flutter dialog was also squeezed to the window's height. This one keeps its size,
 	# since its content has a fixed height, and only its title bar is held inside.
@@ -648,8 +648,8 @@ func test_combo_box_takes_keyboard_focus_navigates_with_arrows_and_restores_focu
 func test_open_dialog_clicking_folder_after_file_clears_file_name_and_enters_folder() -> void:
 	await _start()
 	rig.file_system.listings["/home/tester"] = [
-		DirectoryEntry.new("docs", "/home/tester/docs", true, 0, 0),
-		DirectoryEntry.new("notes.txt", "/home/tester/notes.txt", false, 12, 0),
+		DirectoryEntry.create("docs", "/home/tester/docs", true, 0, 0),
+		DirectoryEntry.create("notes.txt", "/home/tester/notes.txt", false, 12, 0),
 	]
 	rig.file_system.listings["/home/tester/docs"] = []
 	var opening := await _open(vm.open_document)
@@ -669,8 +669,8 @@ func test_open_dialog_clicking_folder_after_file_clears_file_name_and_enters_fol
 func test_file_list_view_navigates_with_arrow_keys_and_activates_on_enter() -> void:
 	await _start()
 	rig.file_system.listings["/home/tester"] = [
-		DirectoryEntry.new("docs", "/home/tester/docs", true, 0, 0),
-		DirectoryEntry.new("notes.txt", "/home/tester/notes.txt", false, 12, 0),
+		DirectoryEntry.create("docs", "/home/tester/docs", true, 0, 0),
+		DirectoryEntry.create("notes.txt", "/home/tester/notes.txt", false, 12, 0),
 	]
 	rig.file_system.listings["/home/tester/docs"] = []
 	var opening := await _open(vm.open_document)
@@ -709,7 +709,7 @@ func test_help_dialog_scrolls_with_keyboard_navigation_keys() -> void:
 
 
 func test_dialogs_shrink_horizontally_to_fit_minimum_width_window() -> void:
-	var min_win := Vector2(NotepadSettings.MINIMUM_WINDOW_WIDTH, NotepadSettings.MINIMUM_WINDOW_HEIGHT)
+	var min_win := Vector2(NotepadSettings.minimum_window_width(), NotepadSettings.minimum_window_height())
 	await _start(null, min_win)
 	for cmd in [vm.open_document, vm.show_font]:
 		var pending := await _open(cmd)

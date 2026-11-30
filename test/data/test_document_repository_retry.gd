@@ -163,7 +163,7 @@ func test_on_windows_the_default_pauses_give_up_after_five_tries() -> void:
 	var result: Result = await repository.write(_path, "changed", FileEncoding.ANSI)
 
 	assert_false(result.ok)
-	assert_eq(attempts.size(), 1 + DocumentRepository.WINDOWS_REPLACE_RETRY_DELAYS_MS.size())
+	assert_eq(attempts.size(), 1 + DocumentRepository.windows_replace_retry_delays_ms().size())
 	assert_eq(list_names(_folder), ["a.txt"])
 
 

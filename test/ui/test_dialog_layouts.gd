@@ -160,7 +160,7 @@ func test_message_save_changes() -> void:
 
 func test_message_with_a_single_ok_button() -> void:
 	await _start()
-	vm.find_next(SearchOptions.new("zzz"))
+	vm.find_next(SearchOptions.create("zzz"))
 	await wait_frames(3)
 	_verify(_modal_dialog(), "Notepad", MessageDialog, ["OK"], true)
 	vm.modal().complete(Requests.MessageChoice.OK)
@@ -305,7 +305,7 @@ func test_replace() -> void:
 ## The smallest window the app allows is 400 by 310. Dialogs do not shrink with it, so the most
 ## that can be asked is that the title bar, which drags the dialog, stays within reach.
 func test_every_dialog_has_its_title_bar_within_reach_in_the_smallest_window() -> void:
-	var size := Vector2(NotepadSettings.MINIMUM_WINDOW_WIDTH, NotepadSettings.MINIMUM_WINDOW_HEIGHT)
+	var size := Vector2(NotepadSettings.minimum_window_width(), NotepadSettings.minimum_window_height())
 	await _start(size)
 	rig.type_text("draft")
 	var openers: Array = [

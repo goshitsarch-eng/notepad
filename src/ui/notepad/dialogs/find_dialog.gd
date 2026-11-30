@@ -120,7 +120,7 @@ func move_direction(step: int) -> void:
 ## The Replace dialog has no Direction group, so it always searches down. Otherwise an earlier
 ## Find upwards would make Replace search upwards with nothing on screen to say so.
 func options() -> SearchOptions:
-	return SearchOptions.new(
+	return SearchOptions.create(
 		find_box.text, match_case_box.value, whole_word_box.value, replace_mode or _down)
 
 

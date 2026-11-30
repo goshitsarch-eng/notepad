@@ -19,7 +19,7 @@ func _ready() -> void:
 	var scale := GodotWindowService.detect_scale(window.current_screen, settings.ui_scale)
 	window.content_scale_factor = scale
 	window.min_size = Vector2i(
-		roundi(NotepadSettings.MINIMUM_WINDOW_WIDTH * scale), roundi(NotepadSettings.MINIMUM_WINDOW_HEIGHT * scale))
+		roundi(NotepadSettings.minimum_window_width() * scale), roundi(NotepadSettings.minimum_window_height() * scale))
 	window.size = Vector2i(roundi(settings.window_width * scale), roundi(settings.window_height * scale))
 	window.borderless = true
 	if not Engine.is_embedded_in_editor():

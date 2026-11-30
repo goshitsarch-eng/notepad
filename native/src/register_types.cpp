@@ -17,6 +17,8 @@ void register_config_types();
 void register_theme_types();
 void register_ui_core_types();
 void register_notepad_types();
+void unregister_domain_types();
+void unregister_data_types();
 
 void initialize_notepad_module(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
@@ -33,6 +35,11 @@ void initialize_notepad_module(ModuleInitializationLevel p_level) {
 }
 
 void uninitialize_notepad_module(ModuleInitializationLevel p_level) {
+	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
+		return;
+	}
+	unregister_data_types();
+	unregister_domain_types();
 }
 
 extern "C" {

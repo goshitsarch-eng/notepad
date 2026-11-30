@@ -147,7 +147,7 @@ func test_a_message_box_is_drawn_over_the_find_dialog_and_takes_clicks() -> void
 	await wait_frames(3)
 
 	# No match, so the Cannot find message appears over the Find dialog.
-	rig.vm.find_next(SearchOptions.new("missing"))
+	rig.vm.find_next(SearchOptions.create("missing"))
 	await wait_frames(3)
 	assert_not_null(modal_of(rig.vm, Requests.MessageRequest))
 	assert_not_null(screen.modal_host)

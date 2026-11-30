@@ -593,10 +593,10 @@ func on_resized() -> void:
 ## it is not maximized.
 func _settle_size() -> void:
 	var size := window.current_size()
-	if size.x < NotepadSettings.MINIMUM_WINDOW_WIDTH or size.y < NotepadSettings.MINIMUM_WINDOW_HEIGHT:
+	if size.x < NotepadSettings.minimum_window_width() or size.y < NotepadSettings.minimum_window_height():
 		window.set_size(
-			maxf(size.x, NotepadSettings.MINIMUM_WINDOW_WIDTH),
-			maxf(size.y, NotepadSettings.MINIMUM_WINDOW_HEIGHT))
+			maxf(size.x, NotepadSettings.minimum_window_width()),
+			maxf(size.y, NotepadSettings.minimum_window_height()))
 		return
 	if window.is_maximized():
 		return

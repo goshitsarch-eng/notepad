@@ -245,7 +245,7 @@ func test_a_dialog_is_announced_by_its_title_and_its_fields_and_buttons_are_name
 
 
 func test_a_message_box_is_an_alert_dialog_with_named_buttons() -> void:
-	vm.find_next(SearchOptions.new("missing"))
+	vm.find_next(SearchOptions.create("missing"))
 	await _frames()
 
 	assert_not_null(vm.modal())

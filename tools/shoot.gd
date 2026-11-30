@@ -40,7 +40,7 @@ func _run() -> void:
 		(vm.window as GodotWindowService)._ui_scale_override = 1.0
 	root.content_scale_factor = 1.0
 	root.min_size = Vector2i(
-		int(NotepadSettings.MINIMUM_WINDOW_WIDTH), int(NotepadSettings.MINIMUM_WINDOW_HEIGHT))
+		int(NotepadSettings.minimum_window_width()), int(NotepadSettings.minimum_window_height()))
 	root.size = _size if _size != Vector2i.ZERO else Vector2i(600, 404)
 	await _frames(3)
 	if not _open.is_empty():

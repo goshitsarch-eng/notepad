@@ -22,7 +22,7 @@ signal _reads_released
 signal _writes_released
 
 
-func read(path: String, encoding: int = FileEncoding.DETECT) -> Result:
+func _read(path: String, encoding: int = FileEncoding.DETECT) -> Result:
 	read_encodings.append(encoding)
 	if hold_reads:
 		await _reads_released
@@ -34,7 +34,7 @@ func read(path: String, encoding: int = FileEncoding.DETECT) -> Result:
 	return Result.success(TextCodec.read_text(files[path], encoding))
 
 
-func write(path: String, text: String, encoding: int) -> Result:
+func _write(path: String, text: String, encoding: int) -> Result:
 	if hold_writes:
 		await _writes_released
 	if write_failure != null:

@@ -135,7 +135,7 @@ func test_ctrl_f_opens_find_and_find_next_selects_the_match() -> void:
 func test_f3_repeats_the_last_search_without_opening_find() -> void:
 	rig.vm.text.load_document("one two one")
 	await wait_frames(1)
-	rig.vm.find_next(SearchOptions.new("one"))
+	rig.vm.find_next(SearchOptions.create("one"))
 	await wait_frames(1)
 
 	await Sim.key(tree, KEY_F3)
