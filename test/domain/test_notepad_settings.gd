@@ -16,7 +16,7 @@ func test_settings_survive_a_json_round_trip() -> void:
 	var original := NotepadSettings.new().copy_with({
 		"word_wrap": false,
 		"status_bar_visible": false,
-		"font": EditorFont.new("Courier New", 12.0, FontFaceStyle.BOLD_ITALIC),
+		"font": EditorFont.create("Courier New", 12.0, FontFaceStyle.BOLD_ITALIC),
 		"page_setup": PageSetup.new().copy_with({"header": "Report", "left_inches": 1.25}),
 		"last_directory": "/home/tester/docs",
 		"window_width": 640.0,
@@ -38,7 +38,7 @@ func test_settings_survive_a_trip_through_json_text() -> void:
 	# The same round trip, through the text the settings file really holds.
 	var original := NotepadSettings.new().copy_with({
 		"word_wrap": false,
-		"font": EditorFont.new("Courier New", 12.5, FontFaceStyle.BOLD),
+		"font": EditorFont.create("Courier New", 12.5, FontFaceStyle.BOLD),
 		"last_directory": "/home/tester/docs",
 		"window_width": 640.0,
 	})

@@ -24,32 +24,32 @@ func _init(font_request: DialogRequests.FontRequest) -> void:
 	_style = request.initial.style
 	_size = request.initial.size_points
 
-	family_list = XpListBox.new(PackedStringArray(EditorFont.FAMILIES), 150.0)
+	family_list = XpListBox.new(PackedStringArray(EditorFont.families()), 150.0)
 	family_list.accessible_name = "Font"
-	family_list.selected = EditorFont.FAMILIES.find(_family)
+	family_list.selected = EditorFont.families().find(_family)
 	family_list.changed.connect(func(index: int) -> void:
-		_family = EditorFont.FAMILIES[index]
+		_family = EditorFont.families()[index]
 		sample.queue_redraw())
 	family_list.activated.connect(func(_index: int) -> void: submit())
 
 	var style_labels := PackedStringArray()
-	for style in FontFaceStyle.ALL:
+	for style in FontFaceStyle.all():
 		style_labels.append(FontFaceStyle.label(style))
 	style_list = XpListBox.new(style_labels, 150.0)
 	style_list.accessible_name = "Font style"
-	style_list.selected = FontFaceStyle.ALL.find(_style)
+	style_list.selected = FontFaceStyle.all().find(_style)
 	style_list.changed.connect(func(index: int) -> void:
-		_style = FontFaceStyle.ALL[index]
+		_style = FontFaceStyle.all()[index]
 		sample.queue_redraw())
 	style_list.activated.connect(func(_index: int) -> void: submit())
 
 	var size_labels := PackedStringArray()
-	for size in EditorFont.SIZES:
+	for size in EditorFont.sizes():
 		size_labels.append(str(size))
 	size_list = XpListBox.new(size_labels, 150.0)
 	size_list.accessible_name = "Size"
 	size_list.selected = _size_index(_size)
-	size_list.changed.connect(func(index: int) -> void: _pick_size(float(EditorFont.SIZES[index])))
+	size_list.changed.connect(func(index: int) -> void: _pick_size(float(EditorFont.sizes()[index])))
 	size_list.activated.connect(func(_index: int) -> void: submit())
 
 	size_box = XpTextBox.new("0123456789.")
@@ -98,8 +98,8 @@ func _ready() -> void:
 
 
 func _size_index(points: float) -> int:
-	for index in range(EditorFont.SIZES.size()):
-		if float(EditorFont.SIZES[index]) == points:
+	for index in range(EditorFont.sizes().size()):
+		if float(EditorFont.sizes()[index]) == points:
 			return index
 	return -1
 
@@ -110,7 +110,7 @@ static func _format(points: float) -> String:
 
 func _range_message() -> String:
 	return "Enter a size from %d to %d points." % [
-		int(EditorFont.MINIMUM_SIZE_POINTS), int(EditorFont.MAXIMUM_SIZE_POINTS)]
+		int(EditorFont.minimum_size_points()), int(EditorFont.maximum_size_points())]
 
 
 ## The size in the box, or -1 when it is empty or outside the range the dialog accepts.
@@ -119,7 +119,7 @@ func _parse_size(text: String) -> float:
 	if not trimmed.is_valid_float():
 		return -1.0
 	var parsed := trimmed.to_float()
-	if parsed < EditorFont.MINIMUM_SIZE_POINTS or parsed > EditorFont.MAXIMUM_SIZE_POINTS:
+	if parsed < EditorFont.minimum_size_points() or parsed > EditorFont.maximum_size_points():
 		return -1.0
 	return parsed
 
@@ -151,7 +151,7 @@ func submit() -> void:
 		_show_error(_range_message())
 		size_box.grab_focus()
 		return
-	request.complete(EditorFont.new(_family, parsed, _style))
+	request.complete(EditorFont.create(_family, parsed, _style))
 
 
 func cancel() -> void:
@@ -176,7 +176,7 @@ func focus_target() -> Control:
 
 
 func _draw_sample() -> void:
-	var font := EditorFont.new(_family, _size, _style)
+	var font := EditorFont.create(_family, _size, _style)
 	var face := XpFonts.editor(font)
 	var pixels := mini(XpFonts.editor_size(font), 64)
 	var width := face.get_string_size("AaBbYyZz", HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x

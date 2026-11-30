@@ -178,9 +178,9 @@ func test_f02_the_arrow_keys_choose_a_family_in_the_font_list() -> void:
 	await _press("OK")
 	await choosing.wait()
 
-	var current := EditorFont.FAMILIES.find("Lucida Console")
-	assert_true(current >= 0 and current + 1 < EditorFont.FAMILIES.size())
-	assert_eq(vm.font().family, EditorFont.FAMILIES[current + 1])
+	var current := EditorFont.families().find("Lucida Console")
+	assert_true(current >= 0 and current + 1 < EditorFont.families().size())
+	assert_eq(vm.font().family, EditorFont.families()[current + 1])
 
 
 func test_f02_every_dialog_and_the_find_box_take_focus_when_they_open() -> void:
