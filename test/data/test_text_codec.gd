@@ -221,7 +221,7 @@ static func _walk_is_valid_utf8(bytes: PackedByteArray) -> bool:
 
 
 func after_each() -> void:
-	TextCodec.scan_chunk_bytes = 1024 * 1024
+	TextCodec.set_scan_chunk_bytes(1024 * 1024)
 
 
 ## Every input of one and two bytes, and three- and four-byte inputs over the boundaries of the
@@ -265,7 +265,7 @@ func test_the_utf8_check_matches_the_byte_walk_wherever_the_pieces_are_cut() -> 
 			input.append_array(PackedByteArray(pieces[choice]))
 		var expected := _walk_is_valid_utf8(input)
 		for chunk in [4, 5, 6, 7, 9, 1024 * 1024]:
-			TextCodec.scan_chunk_bytes = chunk
+			TextCodec.set_scan_chunk_bytes(chunk)
 			if TextCodec._is_valid_utf8(input) != expected:
 				wrong += 1
 				if wrong <= 5:
@@ -288,7 +288,7 @@ func test_a_sequence_across_a_piece_boundary_is_read_whole() -> void:
 
 
 func test_a_high_byte_is_found_past_the_first_piece_and_after_a_nul() -> void:
-	TextCodec.scan_chunk_bytes = 4
+	TextCodec.set_scan_chunk_bytes(4)
 	assert_false(TextCodec._has_high_byte(_bytes([0x41, 0x00, 0x42, 0x43, 0x44, 0x00, 0x7F])))
 	assert_true(TextCodec._has_high_byte(_bytes([0x41, 0x00, 0x42, 0x43, 0x44, 0x00, 0x80])))
 	assert_true(TextCodec._has_high_byte(_bytes([0xFF])))

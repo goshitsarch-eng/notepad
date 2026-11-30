@@ -180,7 +180,7 @@ func test_a_file_name_typed_after_entering_a_typed_folder_is_saved_in_that_folde
 func test_entering_a_folder_from_the_list_keeps_the_file_name_that_was_typed() -> void:
 	await _start()
 	rig.file_system.listings["/home/tester"] = [
-		DirectoryEntry.new("docs", "/home/tester/docs", true, 0, 0)]
+		DirectoryEntry.create("docs", "/home/tester/docs", true, 0, 0)]
 	var saving := await _open(vm.save_as)
 	var dialog := _dialog() as OpenSaveDialog
 	await _replace_text(dialog.name_box, "report")
@@ -648,8 +648,8 @@ func test_combo_box_takes_keyboard_focus_navigates_with_arrows_and_restores_focu
 func test_open_dialog_clicking_folder_after_file_clears_file_name_and_enters_folder() -> void:
 	await _start()
 	rig.file_system.listings["/home/tester"] = [
-		DirectoryEntry.new("docs", "/home/tester/docs", true, 0, 0),
-		DirectoryEntry.new("notes.txt", "/home/tester/notes.txt", false, 12, 0),
+		DirectoryEntry.create("docs", "/home/tester/docs", true, 0, 0),
+		DirectoryEntry.create("notes.txt", "/home/tester/notes.txt", false, 12, 0),
 	]
 	rig.file_system.listings["/home/tester/docs"] = []
 	var opening := await _open(vm.open_document)
@@ -669,8 +669,8 @@ func test_open_dialog_clicking_folder_after_file_clears_file_name_and_enters_fol
 func test_file_list_view_navigates_with_arrow_keys_and_activates_on_enter() -> void:
 	await _start()
 	rig.file_system.listings["/home/tester"] = [
-		DirectoryEntry.new("docs", "/home/tester/docs", true, 0, 0),
-		DirectoryEntry.new("notes.txt", "/home/tester/notes.txt", false, 12, 0),
+		DirectoryEntry.create("docs", "/home/tester/docs", true, 0, 0),
+		DirectoryEntry.create("notes.txt", "/home/tester/notes.txt", false, 12, 0),
 	]
 	rig.file_system.listings["/home/tester/docs"] = []
 	var opening := await _open(vm.open_document)

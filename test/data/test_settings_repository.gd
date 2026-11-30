@@ -61,7 +61,7 @@ func test_windows_uses_appdata_then_userprofile() -> void:
 # ---- saving ----
 
 func test_settings_survive_a_save_and_a_load() -> void:
-	var repository := JsonFileSettingsRepository.new(_folder + "/xp/settings.json")
+	var repository := JsonFileSettingsRepository.create(_folder + "/xp/settings.json")
 	assert_eq(repository.save_settings(_settings({"dark_mode": true, "word_wrap": false})), OK)
 
 	var loaded := repository.load_settings()
@@ -72,7 +72,7 @@ func test_settings_survive_a_save_and_a_load() -> void:
 
 func test_no_temporary_file_is_left_behind() -> void:
 	var file := _folder + "/xp/settings.json"
-	JsonFileSettingsRepository.new(file).save_settings(NotepadSettings.new())
+	JsonFileSettingsRepository.create(file).save_settings(NotepadSettings.new())
 
 	assert_eq(list_names(_folder + "/xp"), ["settings.json"])
 
@@ -80,7 +80,7 @@ func test_no_temporary_file_is_left_behind() -> void:
 func test_the_last_save_wins_however_many_are_made_together() -> void:
 	# Saves are synchronous here, so they cannot overlap; this guards that the last one made
 	# is the one that stays, and that every save in a row replaces the file.
-	var repository := JsonFileSettingsRepository.new(_folder + "/xp/settings.json")
+	var repository := JsonFileSettingsRepository.create(_folder + "/xp/settings.json")
 	for round_number in range(10):
 		for i in range(12):
 			repository.save_settings(_settings({"last_directory": "/folder/%d" % i, "dark_mode": i % 2 == 1}))
@@ -98,7 +98,7 @@ func test_a_settings_file_that_is_a_symbolic_link_is_written_through_and_the_lin
 	DirAccess.make_dir_recursive_absolute(_folder + "/xp")
 	var link := _folder + "/xp/settings.json"
 	assert_eq(OS.execute("ln", ["-s", target, link]), 0)
-	var repository := JsonFileSettingsRepository.new(link)
+	var repository := JsonFileSettingsRepository.create(link)
 
 	assert_eq(repository.save_settings(_settings({"dark_mode": true})), OK)
 
@@ -111,10 +111,10 @@ func test_a_failed_save_does_not_stop_the_saves_after_it_and_leaves_nothing_behi
 	# The settings folder cannot be created because a file is in the way.
 	var blocker := _folder + "/blocked"
 	write_text(blocker, "x")
-	var failing := JsonFileSettingsRepository.new(blocker + "/settings.json")
+	var failing := JsonFileSettingsRepository.create(blocker + "/settings.json")
 	assert_ne(failing.save_settings(NotepadSettings.new()), OK)
 
-	var working := JsonFileSettingsRepository.new(_folder + "/ok/settings.json")
+	var working := JsonFileSettingsRepository.create(_folder + "/ok/settings.json")
 	assert_eq(working.save_settings(_settings({"dark_mode": true})), OK)
 	assert_true(working.load_settings().dark_mode)
 
@@ -127,7 +127,7 @@ func test_a_failed_save_does_not_stop_the_saves_after_it_and_leaves_nothing_behi
 
 func test_a_failed_write_leaves_the_old_settings() -> void:
 	var file := _folder + "/xp/settings.json"
-	var repository := JsonFileSettingsRepository.new(file)
+	var repository := JsonFileSettingsRepository.create(file)
 	repository.save_settings(_settings({"dark_mode": true}))
 	# A folder where the temporary file would go does not matter; make the target a folder so
 	# that moving the finished file over it fails.
@@ -141,14 +141,14 @@ func test_a_failed_write_leaves_the_old_settings() -> void:
 # ---- loading ----
 
 func test_a_missing_file_gives_the_defaults() -> void:
-	var repository := JsonFileSettingsRepository.new(_folder + "/none.json")
+	var repository := JsonFileSettingsRepository.create(_folder + "/none.json")
 	assert_true(repository.load_settings().word_wrap)
 
 
 func test_a_damaged_file_gives_the_defaults_and_the_next_save_replaces_it() -> void:
 	var file := _folder + "/settings.json"
 	write_text(file, "{ not json")
-	var repository := JsonFileSettingsRepository.new(file)
+	var repository := JsonFileSettingsRepository.create(file)
 	assert_true(repository.load_settings().word_wrap)
 
 	repository.save_settings(_settings({"word_wrap": false}))
@@ -159,18 +159,18 @@ func test_a_damaged_file_gives_the_defaults_and_the_next_save_replaces_it() -> v
 func test_a_file_that_is_not_valid_utf8_gives_the_defaults() -> void:
 	var file := _folder + "/settings.json"
 	write_bytes(file, PackedByteArray([0xFF, 0xFE, 0x00, 0x80]))
-	assert_true(JsonFileSettingsRepository.new(file).load_settings().word_wrap)
+	assert_true(JsonFileSettingsRepository.create(file).load_settings().word_wrap)
 
 
 func test_a_file_whose_json_is_not_an_object_gives_the_defaults() -> void:
 	var file := _folder + "/settings.json"
 	write_text(file, "[1, 2, 3]")
-	assert_true(JsonFileSettingsRepository.new(file).load_settings().word_wrap)
+	assert_true(JsonFileSettingsRepository.create(file).load_settings().word_wrap)
 
 
 func test_the_settings_file_keeps_the_keys_of_the_flutter_version() -> void:
 	var file := _folder + "/settings.json"
-	var repository := JsonFileSettingsRepository.new(file)
+	var repository := JsonFileSettingsRepository.create(file)
 	repository.save_settings(_settings({"dark_mode": true, "word_wrap": false, "last_directory": "/x"}))
 
 	var json: Variant = JSON.parse_string(read_text(file))

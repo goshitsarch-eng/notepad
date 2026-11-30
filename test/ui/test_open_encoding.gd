@@ -148,7 +148,7 @@ func test_open_answers_with_the_encoding_the_user_chose() -> void:
 
 func test_open_keeps_the_choice_when_a_file_is_opened_by_double_clicking_it() -> void:
 	rig.file_system.listings["/home/tester"] = [
-		DirectoryEntry.new("report.txt", "/home/tester/report.txt", false, 12, 0)]
+		DirectoryEntry.create("report.txt", "/home/tester/report.txt", false, 12, 0)]
 	var opening := await _open(vm.open_document)
 	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
 	if request == null:
