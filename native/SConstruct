@@ -18,10 +18,12 @@ sources = []
 for root, _dirs, files in os.walk("src"):
     sources += [os.path.join(root, f) for f in files if f.endswith(".cpp")]
 
-name = "../bin/libnotepad{}".format(env["suffix"])
 if env["platform"] == "macos":
-    library = env.SharedLibrary("{}.framework/libnotepad{}".format(name, env["suffix"]), source=sources)
+    # One universal framework per target, named without the architecture, as
+    # notepad.gdextension expects: bin/libnotepad.macos.template_release.framework
+    base = "libnotepad.macos.{}".format(env["target"])
+    library = env.SharedLibrary("../bin/{0}.framework/{0}".format(base), source=sources)
 else:
-    library = env.SharedLibrary(name + env["SHLIBSUFFIX"], source=sources)
+    library = env.SharedLibrary("../bin/libnotepad{}{}".format(env["suffix"], env["SHLIBSUFFIX"]), source=sources)
 
 Default(library)

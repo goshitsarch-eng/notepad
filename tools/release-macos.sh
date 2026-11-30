@@ -57,6 +57,10 @@ notarize() {
 }
 
 step "1. Test and export"
+# The app's code is the native library (native/). The tests load the debug build; the export
+# bundles the release build's universal framework.
+(cd native && scons platform=macos arch=universal target=template_debug \
+  && scons platform=macos arch=universal target=template_release)
 if [[ "${SKIP_TESTS:-0}" != 1 ]]; then tools/run_tests.sh | tail -3; fi
 rm -rf "$app" "$dmg" "$out/$name.zip" "$out/submission-ids.txt"
 mkdir -p "$out"

@@ -4,7 +4,8 @@
 ;   ISCC /DAppVersion=0.2.0 /DTargetArch=x64 /DSourceDir=<folder holding xp_notepad.exe>
 ;        /DOutputDir=<output folder> packaging\windows\xp-notepad.iss
 ; TargetArch is x64 or arm64. Each installer contains only that architecture. The executable
-; is the Godot export with its data embedded, so it is the one file the installer installs.
+; is the Godot export with its data embedded; the app's code is the native library the export
+; writes beside it, libnotepad.windows.template_release.<arch>.dll, installed in the same folder.
 
 #ifndef AppVersion
   #define AppVersion "0.2.0"
@@ -58,6 +59,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Files]
 Source: "{#SourceDir}\xp_notepad.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\libnotepad.windows.template_release.*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "app_icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
