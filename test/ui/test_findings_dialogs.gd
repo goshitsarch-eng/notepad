@@ -36,7 +36,7 @@ func _start(initial_path: String = "") -> void:
 	Clipboard.set_text("")
 	rig = ViewModelRig.new(null, false)
 	vm = rig.vm
-	screen = NotepadScreen.new(vm)
+	screen = NotepadScreen.create(vm)
 	tree.root.add_child(screen)
 	vm.start(initial_path)
 	await wait_frames(3)
@@ -272,7 +272,7 @@ func test_f04_typing_reaches_the_editor_after_a_file_opens_at_startup() -> void:
 	rig = ViewModelRig.new(null, false)
 	vm = rig.vm
 	rig.documents.files["/notes/start.txt"] = TextCodec.encode_text("from file", FileEncoding.ANSI)
-	screen = NotepadScreen.new(vm)
+	screen = NotepadScreen.create(vm)
 	tree.root.add_child(screen)
 	vm.start("/notes/start.txt")
 	await wait_frames(4)
@@ -293,7 +293,7 @@ func _start_loading() -> void:
 	vm = rig.vm
 	rig.documents.files["/data/big.txt"] = TextCodec.encode_text("from file", FileEncoding.ANSI)
 	rig.documents.hold_reads = true
-	screen = NotepadScreen.new(vm)
+	screen = NotepadScreen.create(vm)
 	tree.root.add_child(screen)
 	vm.start("/data/big.txt")
 	await wait_frames(3)

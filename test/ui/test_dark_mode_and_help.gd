@@ -18,7 +18,7 @@ func before_each() -> void:
 	Clipboard.set_text("")
 	XpColors.set_dark(false)
 	rig = ViewModelRig.new()
-	screen = NotepadScreen.new(rig.vm)
+	screen = NotepadScreen.create(rig.vm)
 	tree.root.add_child(screen)
 	await wait_frames(3)
 	rig.vm.text.load_document(_SAMPLE)
@@ -110,7 +110,7 @@ func test_dark_mode_from_the_saved_settings_starts_the_window_dark() -> void:
 	rig.dispose()
 	var initial := NotepadSettings.new().copy_with({"dark_mode": true})
 	rig = ViewModelRig.new(initial)
-	screen = NotepadScreen.new(rig.vm)
+	screen = NotepadScreen.create(rig.vm)
 	tree.root.add_child(screen)
 	await wait_frames(3)
 

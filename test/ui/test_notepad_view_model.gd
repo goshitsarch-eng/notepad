@@ -330,17 +330,16 @@ func test_files_dropped_opens_the_first_file_after_confirming_unsaved_changes() 
 
 
 func test_command_line_switches_and_print_and_exit() -> void:
-	var MainScript = preload("res://src/main.gd")
-	var parsed_a: Dictionary = MainScript.parse_command_line(PackedStringArray(["/A", "/tmp/note.txt"]))
+	var parsed_a: Dictionary = NotepadMain.parse_command_line(PackedStringArray(["/A", "/tmp/note.txt"]))
 	assert_eq(parsed_a["encoding"], FileEncoding.ANSI)
 	assert_eq(parsed_a["path"], "/tmp/note.txt")
 	assert_false(parsed_a["print"])
 
-	var parsed_w: Dictionary = MainScript.parse_command_line(PackedStringArray(["/W", "wide.txt"]))
+	var parsed_w: Dictionary = NotepadMain.parse_command_line(PackedStringArray(["/W", "wide.txt"]))
 	assert_eq(parsed_w["encoding"], FileEncoding.UNICODE)
 	assert_eq(parsed_w["path"], "wide.txt")
 
-	var parsed_p: Dictionary = MainScript.parse_command_line(PackedStringArray(["/P", "/tmp/print.txt"]))
+	var parsed_p: Dictionary = NotepadMain.parse_command_line(PackedStringArray(["/P", "/tmp/print.txt"]))
 	assert_true(parsed_p["print"])
 	assert_eq(parsed_p["path"], "/tmp/print.txt")
 

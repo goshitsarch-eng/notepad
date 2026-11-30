@@ -21,7 +21,7 @@ func _init(initial: NotepadSettings = null, start_it: bool = true) -> void:
 	dependencies.window = window
 	var fixed_clock := func() -> Dictionary:
 		return {"year": 2026, "month": 10, "day": 7, "hour": 15, "minute": 5, "second": 0}
-	vm = NotepadViewModel.new(dependencies, initial if initial != null else NotepadSettings.new(), fixed_clock)
+	vm = NotepadViewModel.create(dependencies, initial if initial != null else NotepadSettings.new(), fixed_clock)
 	if start_it:
 		vm.start()
 

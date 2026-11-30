@@ -16,7 +16,7 @@ var _extras: Array[Node] = []
 func before_each() -> void:
 	Clipboard.set_text("")
 	rig = ViewModelRig.new()
-	screen = NotepadScreen.new(rig.vm)
+	screen = NotepadScreen.create(rig.vm)
 	tree.root.add_child(screen)
 	await wait_frames(3)
 

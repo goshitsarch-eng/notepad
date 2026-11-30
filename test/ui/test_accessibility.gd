@@ -21,7 +21,7 @@ func before_each() -> void:
 	XpColors.set_dark(false)
 	rig = ViewModelRig.new()
 	vm = rig.vm
-	screen = NotepadScreen.new(vm)
+	screen = NotepadScreen.create(vm)
 	tree.root.add_child(screen)
 	await wait_frames(3)
 

@@ -52,7 +52,7 @@ func _start(settings: NotepadSettings = null, window_size: Vector2 = WINDOW) -> 
 		holder.size = window_size
 		tree.root.add_child(holder)
 		parent = holder
-	screen = NotepadScreen.new(vm)
+	screen = NotepadScreen.create(vm)
 	parent.add_child(screen)
 	await wait_frames(3)
 

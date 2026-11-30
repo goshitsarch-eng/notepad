@@ -45,7 +45,7 @@ func _start(window_size: Vector2 = WINDOW, initial_path: String = "") -> void:
 		holder.size = window_size
 		tree.root.add_child(holder)
 		parent = holder
-	screen = NotepadScreen.new(vm)
+	screen = NotepadScreen.create(vm)
 	parent.add_child(screen)
 	vm.start(initial_path)
 	await wait_frames(3)
