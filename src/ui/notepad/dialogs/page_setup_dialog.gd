@@ -13,7 +13,7 @@ var error_label: XpLabel
 
 
 func _init(setup_request: DialogRequests.PageSetupRequest) -> void:
-	super("Page Setup", 380.0)
+	init_dialog("Page Setup", 380.0)
 	request = setup_request
 	close_requested.connect(cancel)
 	var initial := request.initial
@@ -33,12 +33,12 @@ func _init(setup_request: DialogRequests.PageSetupRequest) -> void:
 	])
 	var fields := Ui.vbox([
 		_labeled("Header:", header_box), Ui.spacer(0, 6), _labeled("Footer:", footer_box),
-		Ui.spacer(0, 10), XpGroupBox.new("Margins (inches)", margins),
+		Ui.spacer(0, 10), XpGroupBox.create("Margins (inches)", margins),
 		Ui.spacer(0, 10), error_label])
 	Ui.expand(fields)
-	var ok := XpButton.new("OK", true)
+	var ok := XpButton.create("OK", true)
 	ok.pressed.connect(submit)
-	var cancel_button := XpButton.new("Cancel")
+	var cancel_button := XpButton.create("Cancel")
 	cancel_button.pressed.connect(cancel)
 	var buttons := Ui.vbox([ok, Ui.spacer(0, 6), cancel_button])
 	set_content(Ui.hbox([fields, Ui.spacer(12), buttons]))
@@ -54,7 +54,7 @@ func _box(initial: String, name: String) -> XpTextBox:
 
 
 func _margin_box(inches: float, name: String) -> XpTextBox:
-	var box := XpTextBox.new("0123456789.", 60.0)
+	var box := XpTextBox.create("0123456789.", 60.0)
 	box.text = _inches(inches)
 	box.accessible_name = name
 	box.text_submitted.connect(func(_text: String) -> void: submit())

@@ -33,7 +33,7 @@ var _name_from_list := false
 
 
 func _init(file_request: DialogRequests.FileRequest, files: FileSystemService) -> void:
-	super("Save As" if file_request.mode == DialogRequests.FileDialogMode.SAVE else "Open", _WIDTH)
+	init_dialog("Save As" if file_request.mode == DialogRequests.FileDialogMode.SAVE else "Open", _WIDTH)
 	request = file_request
 	file_system = files
 	directory = request.start_directory
@@ -45,7 +45,7 @@ func _init(file_request: DialogRequests.FileRequest, files: FileSystemService) -
 	look_in_combo.accessible_name = "Save in" if is_save else "Look in"
 	look_in_combo.changed.connect(func(index: int) -> void: navigate(_folder_values[index]))
 	Ui.expand(look_in_combo)
-	up_button = XpButton.new("Up", false, 40.0)
+	up_button = XpButton.create("Up", false, 40.0)
 	up_button.pressed.connect(go_up)
 	var top_row := Ui.hbox([
 		_row_label("Save in:" if is_save else "Look in:"), look_in_combo, Ui.spacer(6), up_button])
@@ -61,7 +61,7 @@ func _init(file_request: DialogRequests.FileRequest, files: FileSystemService) -
 	name_box.text_submitted.connect(func(_text: String) -> void: submit())
 	Ui.expand(name_box)
 
-	type_combo = XpComboBox.new(PackedStringArray([
+	type_combo = XpComboBox.create(PackedStringArray([
 		FileTypeFilter.text_documents().label, FileTypeFilter.all_files().label]))
 	type_combo.accessible_name = "Files of type"
 	type_combo.changed.connect(func(index: int) -> void:
@@ -74,7 +74,7 @@ func _init(file_request: DialogRequests.FileRequest, files: FileSystemService) -
 		encoding_labels.append("Detect automatically")
 	for kind in FileEncoding.all():
 		encoding_labels.append(FileEncoding.label(kind))
-	encoding_combo = XpComboBox.new(encoding_labels)
+	encoding_combo = XpComboBox.create(encoding_labels)
 	encoding_combo.accessible_name = "Encoding"
 	encoding_combo.selected = encoding if is_save else 0
 	encoding_combo.changed.connect(func(index: int) -> void:
@@ -88,9 +88,9 @@ func _init(file_request: DialogRequests.FileRequest, files: FileSystemService) -
 		Ui.hbox([_row_label("File name:"), name_box]), Ui.spacer(0, 8),
 		Ui.hbox([_row_label("Files of type:"), type_combo]), Ui.spacer(0, 8),
 		Ui.hbox([_row_label("Encoding:"), encoding_combo])]))
-	action_button = XpButton.new("Save" if is_save else "Open", true)
+	action_button = XpButton.create("Save" if is_save else "Open", true)
 	action_button.pressed.connect(submit)
-	cancel_button = XpButton.new("Cancel")
+	cancel_button = XpButton.create("Cancel")
 	cancel_button.pressed.connect(cancel)
 	var buttons := Ui.vbox([action_button, Ui.spacer(0, 6), cancel_button])
 	set_content(Ui.vbox([

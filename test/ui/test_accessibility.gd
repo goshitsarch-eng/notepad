@@ -389,7 +389,7 @@ func test_the_title_bar_is_named_and_can_be_pressed_by_nothing() -> void:
 
 func test_the_list_of_a_dialog_rows_follow_its_scroll_position() -> void:
 	# A row scrolled out of view lies outside the box, so a reader does not offer it as on screen.
-	var box := XpListBox.new(PackedStringArray(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]), 40.0)
+	var box := XpListBox.create(PackedStringArray(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]), 40.0)
 	tree.root.add_child(box)
 	box.size = Vector2(100, 40)
 	await wait_frames(2)

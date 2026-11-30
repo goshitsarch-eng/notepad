@@ -381,7 +381,7 @@ func _sync_popup() -> void:
 		return
 	var items := items_of(index)
 	if popup == null:
-		popup = XpMenuPopup.new(items)
+		popup = XpMenuPopup.create(items)
 		popup.highlighted.connect(func(item: int) -> void:
 			_highlight = item
 			popup.highlight = item)

@@ -232,7 +232,7 @@ func test_f11_a_start_folder_that_has_been_deleted_falls_back_to_the_nearest_one
 
 
 func test_a_combo_box_with_no_options_draws_instead_of_crashing() -> void:
-	var combo := XpComboBox.new(PackedStringArray(), 120.0)
+	var combo := XpComboBox.create(PackedStringArray(), 120.0)
 	combo.position = Vector2(10, 10)
 	combo.size = Vector2(120, XpMetrics.field_height())
 	tree.root.add_child(combo)
@@ -250,7 +250,7 @@ func test_a_combo_box_with_no_options_draws_instead_of_crashing() -> void:
 # ---- A combo box that is not enabled ----
 
 func _script_combo(enabled: bool) -> XpComboBox:
-	var combo := XpComboBox.new(PackedStringArray(["Western", "Greek"]), 120.0)
+	var combo := XpComboBox.create(PackedStringArray(["Western", "Greek"]), 120.0)
 	combo.accessible_name = "Script"
 	combo.enabled = enabled
 	combo.position = Vector2(10, 10)

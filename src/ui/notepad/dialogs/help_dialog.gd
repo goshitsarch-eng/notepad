@@ -37,11 +37,11 @@ var _ok: XpButton
 
 
 func _init(help_request: DialogRequests.HelpRequest) -> void:
-	super("Notepad Help", 400.0)
+	init_dialog("Notepad Help", 400.0)
 	request = help_request
 	close_requested.connect(cancel)
 	table = _ShortcutTable.new()
-	_ok = XpButton.new("OK", true)
+	_ok = XpButton.create("OK", true)
 	_ok.pressed.connect(cancel)
 	set_content(Ui.vbox([
 		Ui.label("Keyboard shortcuts", true), Ui.spacer(0, 6), table, Ui.spacer(0, 12),

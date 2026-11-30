@@ -11,17 +11,17 @@ var line_box: XpTextBox
 
 
 func _init(go_to_request: DialogRequests.GoToRequest) -> void:
-	super("Go To Line", 230.0)
+	init_dialog("Go To Line", 230.0)
 	request = go_to_request
 	close_requested.connect(cancel)
-	line_box = XpTextBox.new("0123456789")
+	line_box = XpTextBox.create("0123456789")
 	line_box.accessible_name = "Line number"
 	# The line number starts out selected, so typing replaces it instead of adding to it.
 	line_box.set_text_selected(str(request.current_line))
 	line_box.text_submitted.connect(func(_text: String) -> void: submit())
-	var go := XpButton.new("Go To", true)
+	var go := XpButton.create("Go To", true)
 	go.pressed.connect(submit)
-	var cancel_button := XpButton.new("Cancel")
+	var cancel_button := XpButton.create("Cancel")
 	cancel_button.pressed.connect(cancel)
 	set_content(Ui.vbox([
 		Ui.label("Line Number:"), Ui.spacer(0, 4), line_box, Ui.spacer(0, 14),

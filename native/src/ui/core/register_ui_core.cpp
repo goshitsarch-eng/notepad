@@ -11,6 +11,19 @@
 #include "ui/core/xp_menu_layout.h"
 #include "ui/core/xp_plain_control.h"
 #include "ui/core/xp_window_frame.h"
+#include "ui/core/xp_button.h"
+#include "ui/core/xp_caption.h"
+#include "ui/core/xp_caption_button.h"
+#include "ui/core/xp_check_box.h"
+#include "ui/core/xp_combo_box.h"
+#include "ui/core/xp_dialog_window.h"
+#include "ui/core/xp_group_box.h"
+#include "ui/core/xp_list_box.h"
+#include "ui/core/xp_menu_bar.h"
+#include "ui/core/xp_menu_popup.h"
+#include "ui/core/xp_radio_button.h"
+#include "ui/core/xp_status_bar.h"
+#include "ui/core/xp_text_box.h"
 
 using namespace godot;
 
@@ -26,6 +39,20 @@ void register_ui_core_types() {
 	GDREGISTER_CLASS(XpLabel);
 	GDREGISTER_CLASS(Ui);
 	GDREGISTER_CLASS(XpPlainControl);
+	GDREGISTER_CLASS(XpButton);
+	GDREGISTER_CLASS(XpCaptionButton);
+	GDREGISTER_CLASS(XpCaption);
+	GDREGISTER_CLASS(XpCheckBox);
+	GDREGISTER_CLASS(XpRadioButton);
+	GDREGISTER_CLASS(XpGroupBox);
+	GDREGISTER_CLASS(XpStatusBar);
+	GDREGISTER_CLASS(XpTextBox);
+	GDREGISTER_CLASS(XpComboBox);
+	GDREGISTER_CLASS(XpComboPopup);
+	GDREGISTER_CLASS(XpListBox);
+	GDREGISTER_CLASS(XpDialogWindow);
+	GDREGISTER_CLASS(XpMenuBar);
+	GDREGISTER_CLASS(XpMenuPopup);
 }
 
 // Releases the textures the layer keeps, before the engine checks for resources still in use

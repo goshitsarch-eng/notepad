@@ -20,7 +20,7 @@ var _down: bool
 
 
 func _init(view_model: NotepadViewModel, for_replace: bool) -> void:
-	super("Replace" if for_replace else "Find", 380.0)
+	init_dialog("Replace" if for_replace else "Find", 380.0)
 	modeless = true
 	vm = view_model
 	replace_mode = for_replace
@@ -42,24 +42,24 @@ func _init(view_model: NotepadViewModel, for_replace: bool) -> void:
 		Ui.expand(replace_box)
 		rows.append(Ui.spacer(0, 6))
 		rows.append(_labeled("Replace with:", replace_box))
-	whole_word_box = XpCheckBox.new("Match whole word only", last.whole_word)
-	match_case_box = XpCheckBox.new("Match case", last.match_case)
+	whole_word_box = XpCheckBox.create("Match whole word only", last.whole_word)
+	match_case_box = XpCheckBox.create("Match case", last.match_case)
 	rows.append_array([Ui.spacer(0, 10), whole_word_box, Ui.spacer(0, 4), match_case_box])
 	if not replace_mode:
 		rows.append(Ui.spacer(0, 8))
 		rows.append(_direction_group())
 	var fields := Ui.expand(Ui.vbox(rows))
 
-	find_next_button = XpButton.new("Find Next", true)
+	find_next_button = XpButton.create("Find Next", true)
 	find_next_button.pressed.connect(find_next)
 	var buttons: Array = [find_next_button]
 	if replace_mode:
-		replace_button = XpButton.new("Replace")
+		replace_button = XpButton.create("Replace")
 		replace_button.pressed.connect(replace_one)
-		replace_all_button = XpButton.new("Replace All")
+		replace_all_button = XpButton.create("Replace All")
 		replace_all_button.pressed.connect(replace_every)
 		buttons.append_array([Ui.spacer(0, 6), replace_button, Ui.spacer(0, 6), replace_all_button])
-	cancel_button = XpButton.new("Cancel")
+	cancel_button = XpButton.create("Cancel")
 	cancel_button.pressed.connect(cancel)
 	buttons.append_array([Ui.spacer(0, 6), cancel_button])
 	set_content(Ui.hbox([fields, Ui.spacer(12), Ui.vbox(buttons)]))
@@ -96,13 +96,13 @@ func _labeled(label: String, field: Control) -> Control:
 
 
 func _direction_group() -> Control:
-	up_button = XpRadioButton.new("Up", not _down)
-	down_button = XpRadioButton.new("Down", _down)
+	up_button = XpRadioButton.create("Up", not _down)
+	down_button = XpRadioButton.create("Down", _down)
 	up_button.selected.connect(func() -> void: _set_direction(true, false))
 	down_button.selected.connect(func() -> void: _set_direction(true, true))
 	up_button.moved.connect(move_direction)
 	down_button.moved.connect(move_direction)
-	return XpGroupBox.new("Direction", Ui.hbox([up_button, Ui.spacer(24), down_button]))
+	return XpGroupBox.create("Direction", Ui.hbox([up_button, Ui.spacer(24), down_button]))
 
 
 func _set_direction(_chosen: bool, down: bool) -> void:

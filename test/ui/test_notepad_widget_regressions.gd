@@ -197,10 +197,10 @@ func test_a_list_box_shows_a_scroll_bar_only_when_its_rows_overflow() -> void:
 	for index in range(40):
 		long_rows.append("Item %d" % index)
 
-	var short_list := XpListBox.new(short_rows, 100.0)
+	var short_list := XpListBox.create(short_rows, 100.0)
 	short_list.position = Vector2(20, 20)
 	short_list.size = Vector2(200, 100)
-	var long_list := XpListBox.new(long_rows, 100.0)
+	var long_list := XpListBox.create(long_rows, 100.0)
 	long_list.position = Vector2(260, 20)
 	long_list.size = Vector2(200, 100)
 	_extras.append_array([short_list, long_list])
@@ -214,7 +214,7 @@ func test_a_list_box_shows_a_scroll_bar_only_when_its_rows_overflow() -> void:
 
 func test_an_encoding_list_opens_upward_and_stays_on_screen_near_the_edge() -> void:
 	var labels := PackedStringArray(["ANSI", "Unicode", "Unicode big endian", "UTF-8"])
-	var combo := XpComboBox.new(labels, 200.0)
+	var combo := XpComboBox.create(labels, 200.0)
 	combo.selected = 3
 	var window := tree.root.get_visible_rect().size
 	combo.position = Vector2(0, window.y - XpMetrics.field_height())
