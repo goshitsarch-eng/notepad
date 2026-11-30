@@ -18,54 +18,54 @@ var drags := 0
 var resizes: Array[int] = []
 
 
-func current_size() -> Vector2:
+func _current_size() -> Vector2:
 	return size
 
 
-func has_position() -> bool:
+func _has_position() -> bool:
 	return tracks_position
 
 
-func current_position() -> Vector2i:
+func _current_position() -> Vector2i:
 	return position
 
 
-func set_position(pos: Vector2i) -> void:
+func _set_position(pos: Vector2i) -> void:
 	position = pos
 	tracks_position = true
 
 
-func is_maximized() -> bool:
+func _is_maximized() -> bool:
 	return maximized
 
 
-func set_size(width: float, height: float) -> void:
+func _set_size(width: float, height: float) -> void:
 	size = Vector2(width, height)
 
 
-func set_title(new_title: String) -> void:
+func _set_title(new_title: String) -> void:
 	title = new_title
 
 
-func set_prevent_close(prevent: bool) -> void:
+func _set_prevent_close(prevent: bool) -> void:
 	prevent_close = prevent
 
 
-func start_dragging() -> void:
+func _start_dragging() -> void:
 	drags += 1
 
 
-func start_resizing(direction: int) -> void:
+func _start_resizing(direction: int) -> void:
 	resizes.append(direction)
 
 
-func minimize() -> void:
+func _minimize() -> void:
 	minimizes += 1
 
 
-func toggle_maximize() -> void:
+func _toggle_maximize() -> void:
 	maximize_toggles += 1
 
 
-func close_window() -> void:
+func _close_window() -> void:
 	closed = true

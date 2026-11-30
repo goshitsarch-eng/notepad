@@ -49,8 +49,8 @@ func test_a_margin_outside_the_allowed_range_falls_back_to_its_default() -> void
 
 func test_a_window_side_below_the_minimum_is_raised_to_the_minimum() -> void:
 	var settings := NotepadSettings.from_json({"windowWidth": 10, "windowHeight": 20})
-	assert_eq(settings.window_width, NotepadSettings.MINIMUM_WINDOW_WIDTH)
-	assert_eq(settings.window_height, NotepadSettings.MINIMUM_WINDOW_HEIGHT)
+	assert_eq(settings.window_width, NotepadSettings.minimum_window_width())
+	assert_eq(settings.window_height, NotepadSettings.minimum_window_height())
 
 
 func test_an_absurdly_large_window_side_is_capped() -> void:

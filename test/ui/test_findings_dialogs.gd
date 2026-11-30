@@ -5,7 +5,6 @@ extends TestCase
 ## while the user types (F-05). (Ported from the Flutter version's findings_regression_test.
 ## The view-model-only half of it is in test_findings_view_model.)
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 var rig: ViewModelRig
 var vm: NotepadViewModel
@@ -37,7 +36,7 @@ func _start(initial_path: String = "") -> void:
 	Clipboard.set_text("")
 	rig = ViewModelRig.new(null, false)
 	vm = rig.vm
-	screen = NotepadScreen.new(vm)
+	screen = NotepadScreen.create(vm)
 	tree.root.add_child(screen)
 	vm.start(initial_path)
 	await wait_frames(3)
@@ -129,7 +128,7 @@ func test_f01_an_out_of_range_size_keeps_the_dialog_open_and_says_why() -> void:
 	await _replace_text(dialog.size_box, "1700")
 	await _press("OK")
 
-	assert_true(vm.modal() is Requests.FontRequest)
+	assert_true(vm.modal() is FontRequest)
 	assert_eq(vm.font().size_points, 10.0)
 	assert_true(dialog.error_label.visible)
 	assert_contains(dialog.error_label.text, "1638")
@@ -178,9 +177,9 @@ func test_f02_the_arrow_keys_choose_a_family_in_the_font_list() -> void:
 	await _press("OK")
 	await choosing.wait()
 
-	var current := EditorFont.FAMILIES.find("Lucida Console")
-	assert_true(current >= 0 and current + 1 < EditorFont.FAMILIES.size())
-	assert_eq(vm.font().family, EditorFont.FAMILIES[current + 1])
+	var current := EditorFont.families().find("Lucida Console")
+	assert_true(current >= 0 and current + 1 < EditorFont.families().size())
+	assert_eq(vm.font().family, EditorFont.families()[current + 1])
 
 
 func test_f02_every_dialog_and_the_find_box_take_focus_when_they_open() -> void:
@@ -243,7 +242,7 @@ func test_f03_after_a_cannot_find_message_closes_focus_returns_to_the_find_box()
 
 	await _replace_text(screen.find_dialog.find_box, "zzz")
 	await _enter()
-	assert_true(vm.modal() is Requests.MessageRequest)
+	assert_true(vm.modal() is MessageRequest)
 
 	await _press("OK")
 
@@ -273,7 +272,7 @@ func test_f04_typing_reaches_the_editor_after_a_file_opens_at_startup() -> void:
 	rig = ViewModelRig.new(null, false)
 	vm = rig.vm
 	rig.documents.files["/notes/start.txt"] = TextCodec.encode_text("from file", FileEncoding.ANSI)
-	screen = NotepadScreen.new(vm)
+	screen = NotepadScreen.create(vm)
 	tree.root.add_child(screen)
 	vm.start("/notes/start.txt")
 	await wait_frames(4)
@@ -294,7 +293,7 @@ func _start_loading() -> void:
 	vm = rig.vm
 	rig.documents.files["/data/big.txt"] = TextCodec.encode_text("from file", FileEncoding.ANSI)
 	rig.documents.hold_reads = true
-	screen = NotepadScreen.new(vm)
+	screen = NotepadScreen.create(vm)
 	tree.root.add_child(screen)
 	vm.start("/data/big.txt")
 	await wait_frames(3)
@@ -308,7 +307,7 @@ func test_f05_edits_made_during_the_load_are_kept_and_the_save_prompt_decides() 
 	rig.documents.release_reads()
 	await wait_frames(3)
 
-	assert_true(vm.modal() is Requests.MessageRequest, "the save prompt is shown")
+	assert_true(vm.modal() is MessageRequest, "the save prompt is shown")
 	await _press("Cancel")
 	assert_eq(rig.text(), "typed")
 	assert_eq(vm.file_name(), "Untitled")

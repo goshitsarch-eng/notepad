@@ -1,6 +1,6 @@
 # XP Notepad
 
-An unofficial recreation of Windows XP Notepad (Luna, blue), written in Godot 4 with GDScript.
+An unofficial recreation of Windows XP Notepad (Luna, blue), written in Godot 4 with C++ (a GDExtension).
 There is no Electron, no Flutter, no WebView and no HTML or CSS. The window, the menus, the
 dialogs and the status bar are drawn by the engine, as one native binary.
 
@@ -34,12 +34,23 @@ code-signed, so Windows may show a SmartScreen warning.
 
 Install Godot 4.7.2 (the standard build, not .NET). `tools/install_godot.sh <folder>` downloads it
 from the official release page and checks it against the SHA-512 sums in `tools/godot-4.7.2.sha512`
-(`tools/install_godot.ps1` does the same on Windows). Then, from the project folder:
+(`tools/install_godot.ps1` does the same on Windows).
+
+The app's code is C++ in `native/`, built with [SCons](https://scons.org) (`apt install scons`,
+`brew install scons` or `pipx install scons`) and a C++20 compiler (GCC 11+, Clang 14+ or MSVC 2022).
+The [godot-cpp](https://github.com/godotengine/godot-cpp) bindings are a git submodule, generated
+from `native/api/extension_api.json`, which was dumped from Godot 4.7.2. Then, from the project folder:
 
 ```sh
-godot --headless --path . --import   # once, so the script classes are registered
+git submodule update --init          # once: fetches native/godot-cpp
+(cd native && scons -j8)             # the debug library, in bin/; rerun after changing native/
+godot --headless --path . --import   # once, so the classes are registered
 godot --path .
 ```
+
+The first build also compiles godot-cpp and takes a few minutes; later ones only rebuild what
+changed. `native/PORTING.md` records how the GDScript version was ported and how the C++ API
+maps to what GDScript code and the tests call.
 
 A file can be passed after `--`: `godot --path . -- notes.txt`. Windows XP Notepad command-line
 switches are also supported: `/A <file>` (open as ANSI), `/W <file>` (open as Unicode / UTF-16 LE),
@@ -51,13 +62,20 @@ The export presets are in `export_presets.cfg` (Linux x86-64 and arm64, Windows 
 macOS universal). They need the export templates for 4.7.2; `tools/install_godot.sh <folder> --templates`
 fetches them on Linux and macOS.
 
+An export needs the release build of the native library for its platform and architecture first:
+
 ```sh
+(cd native && scons -j8 target=template_release)          # Linux x86-64, on Linux x86-64
 godot --headless --path . --export-release "Linux x86_64" build/xp_notepad
 ```
 
-The result is one self-contained executable (about 67–74 MB on Linux and 92–109 MB on Windows,
-because it carries the engine). All four Linux (`Linux x86_64`, `Linux arm64`) and Windows
-(`Windows x64`, `Windows arm64`) presets were exported and header-checked. Exporting the `macOS`
+The export writes the executable, which carries the engine and the app's data (about 74 MB on
+Linux), and next to it the app's native library (`libnotepad.linux.template_release.x86_64.so`,
+about 3 MB). The two must stay in the same folder. The Flatpak script and the Inno Setup script in
+`packaging/` install both. The other targets are built with `platform=` and `arch=`
+(`platform=windows arch=x86_64`, `platform=linux arch=arm64`, `platform=macos arch=universal`), on
+that platform or with a cross-compiler; `tools/release-macos.sh` builds the macOS one itself. Only
+the Linux x86-64 library has been built and exported so far for the C++ version. Exporting the `macOS`
 universal preset requires adding `textures/vram_compression/import_etc2_astc=true` under
 `[rendering]` in `project.godot` first (recorded as finding `G-01` in the handbook). The project
 settings, the presets and the packaging files in `packaging/` (Flatpak, Inno Setup) all say
@@ -73,7 +91,7 @@ tools/run_tests.sh --list
 ```
 
 Set `GODOT` to the executable if it is not `godot` on the path. The suite runs headless and holds
-454 tests across 35 test files: the domain and data layers, the view model, the screen driven with
+465 tests across 37 test files: the coroutine layer of the native code, the domain and data layers, the view model, the screen driven with
 simulated mouse and keyboard input, the dialogs, large-document editing (including a seeded fuzz test
 against a plain string), and the accessibility description of every control. On macOS (as an ordinary
 user), 453 pass and 1 skips (it requires Linux `/proc/cpuinfo`); on Linux as root, 4 permission tests
@@ -199,11 +217,16 @@ save or a Find does, takes about 2.1 s and is then kept until the next edit.
 
 ```
 project.godot, export_presets.cfg
-src/
-  main.gd, main.tscn      start-up: settings, window size, scale, the screen
+notepad.gdextension       which native library each platform loads, from bin/
+src/main.tscn             the main scene; its root is the native Main node
+native/                   the app's code, in C++ (built with SCons into bin/): SConstruct,
+                          PORTING.md, api/extension_api.json, godot-cpp/ (submodule)
+native/src/
+  core/                   coroutines that behave like GDScript's await (async.h)
+  main.*                  start-up: settings, window size, scale, the screen
   config/                 app version (read from project.godot) and the object graph
   domain/                 settings models, text search, metrics, Time/Date, header and footer
-                          codes; plain GDScript with no engine nodes
+                          codes; no engine nodes
   data/                   documents (encoding, atomic save), settings, file listing, printing
                           (a PDF), window control, clipboard
   ui/
@@ -211,13 +234,13 @@ src/
     core/                 the XP controls, drawn in _draw(): frame, caption, menus, buttons,
                           check and radio boxes, lists, combo box, and the accessibility layer
     notepad/
-      notepad_view_model.gd   state and commands; no nodes
-      notepad_screen.gd       window layout, keyboard and focus
-      notepad_menus.gd        menu definitions, bound to the view model
-      xp_text_edit.gd         the engine's TextEdit with a document API, and the windowed mode
-      large_document.gd, edit_history.gd   the window of lines and its undo list
+      notepad_view_model.*    state and commands; no nodes
+      notepad_screen.*        window layout, keyboard and focus
+      notepad_menus.*         menu definitions, bound to the view model
+      xp_text_edit.*          the engine's TextEdit with a document API, and the windowed mode
+      large_document.*, edit_history.*   the window of lines and its undo list
       dialogs/                Find, Go To, Font, Page Setup, Help, About, Open/Save, messages
-test/                     the suite (test/run_tests.gd is the runner, test/support the fakes)
+test/                     the suite, in GDScript (test/run_tests.gd is the runner, test/support the fakes)
 tools/                    test runner, Godot installer, screenshot and benchmark scripts
 packaging/                Flatpak, Inno Setup (Windows), icons
 docs/handbook/            the HTML handbook

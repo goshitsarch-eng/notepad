@@ -7,7 +7,6 @@ extends TestCase
 ## on the colours the text control draws with, since Godot has no TextSpan to inspect, and the
 ## widget-tree finders (EditableText, XpScrollBar) became the engine's own nodes.
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 var rig: ViewModelRig
 var screen: NotepadScreen
@@ -17,7 +16,7 @@ var _extras: Array[Node] = []
 func before_each() -> void:
 	Clipboard.set_text("")
 	rig = ViewModelRig.new()
-	screen = NotepadScreen.new(rig.vm)
+	screen = NotepadScreen.create(rig.vm)
 	tree.root.add_child(screen)
 	await wait_frames(3)
 
@@ -126,7 +125,7 @@ func test_ctrl_a_in_the_find_box_does_not_select_the_document() -> void:
 func test_escape_cancels_a_dialog_even_when_focus_is_on_the_dialog() -> void:
 	var showing := Pending.start(rig.vm.show_about)
 	await wait_frames(3)
-	assert_not_null(modal_of(rig.vm, Requests.AboutRequest))
+	assert_not_null(modal_of(rig.vm, AboutRequest))
 
 	# Focus on the dialog itself, not on one of its fields.
 	var owner := tree.root.gui_get_focus_owner()
@@ -147,9 +146,9 @@ func test_a_message_box_is_drawn_over_the_find_dialog_and_takes_clicks() -> void
 	await wait_frames(3)
 
 	# No match, so the Cannot find message appears over the Find dialog.
-	rig.vm.find_next(SearchOptions.new("missing"))
+	rig.vm.find_next(SearchOptions.create("missing"))
 	await wait_frames(3)
-	assert_not_null(modal_of(rig.vm, Requests.MessageRequest))
+	assert_not_null(modal_of(rig.vm, MessageRequest))
 	assert_not_null(screen.modal_host)
 	assert_true(screen.modal_host.get_index() > screen.find_dialog.get_index(),
 		"the message box lies over the Find dialog")
@@ -181,7 +180,7 @@ func test_page_setup_keeps_the_dialog_open_for_a_bad_margin() -> void:
 	await Sim.click(tree, Sim.center_of(_find_button(dialog, "OK")))
 	await wait_frames(3)
 
-	assert_not_null(modal_of(rig.vm, Requests.PageSetupRequest))
+	assert_not_null(modal_of(rig.vm, PageSetupRequest))
 	assert_true(dialog.error_label.visible)
 	assert_eq(dialog.error_label.text, "The top and bottom margins leave no room to print.")
 
@@ -197,10 +196,10 @@ func test_a_list_box_shows_a_scroll_bar_only_when_its_rows_overflow() -> void:
 	for index in range(40):
 		long_rows.append("Item %d" % index)
 
-	var short_list := XpListBox.new(short_rows, 100.0)
+	var short_list := XpListBox.create(short_rows, 100.0)
 	short_list.position = Vector2(20, 20)
 	short_list.size = Vector2(200, 100)
-	var long_list := XpListBox.new(long_rows, 100.0)
+	var long_list := XpListBox.create(long_rows, 100.0)
 	long_list.position = Vector2(260, 20)
 	long_list.size = Vector2(200, 100)
 	_extras.append_array([short_list, long_list])
@@ -214,11 +213,11 @@ func test_a_list_box_shows_a_scroll_bar_only_when_its_rows_overflow() -> void:
 
 func test_an_encoding_list_opens_upward_and_stays_on_screen_near_the_edge() -> void:
 	var labels := PackedStringArray(["ANSI", "Unicode", "Unicode big endian", "UTF-8"])
-	var combo := XpComboBox.new(labels, 200.0)
+	var combo := XpComboBox.create(labels, 200.0)
 	combo.selected = 3
 	var window := tree.root.get_visible_rect().size
-	combo.position = Vector2(0, window.y - XpMetrics.FIELD_HEIGHT)
-	combo.size = Vector2(200, XpMetrics.FIELD_HEIGHT)
+	combo.position = Vector2(0, window.y - XpMetrics.field_height())
+	combo.size = Vector2(200, XpMetrics.field_height())
 	_extras.append(combo)
 	tree.root.add_child(combo)
 	await wait_frames(2)

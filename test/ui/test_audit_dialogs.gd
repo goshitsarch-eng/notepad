@@ -3,7 +3,6 @@ extends TestCase
 ## paths, Go To, the Find and Replace dialogs, Page Setup, the combo box and dragging a dialog.
 ## Each test names its finding. (Ported from the Flutter version's audit_dialogs_test.)
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 const WINDOW := Vector2(600, 404)
 
@@ -53,7 +52,7 @@ func _start(settings: NotepadSettings = null, window_size: Vector2 = WINDOW) -> 
 		holder.size = window_size
 		tree.root.add_child(holder)
 		parent = holder
-	screen = NotepadScreen.new(vm)
+	screen = NotepadScreen.create(vm)
 	parent.add_child(screen)
 	await wait_frames(3)
 
@@ -120,7 +119,7 @@ func test_f08_a_folder_path_typed_into_save_as_opens_the_folder_it_does_not_save
 	await _start()
 	rig.file_system.directories["/home/tester/docs"] = true
 	var saving := await _open(vm.save_as)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 	var dialog := _dialog() as OpenSaveDialog
@@ -140,7 +139,7 @@ func test_f08_a_folder_path_typed_into_save_as_opens_the_folder_it_does_not_save
 func test_f08_a_name_that_is_not_a_folder_is_still_a_file_name() -> void:
 	await _start()
 	var saving := await _open(vm.save_as)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 	var dialog := _dialog() as OpenSaveDialog
@@ -149,7 +148,7 @@ func test_f08_a_name_that_is_not_a_folder_is_still_a_file_name() -> void:
 	await _enter()
 
 	assert_true(request.is_done)
-	var chosen: Requests.FileChoice = request.answer
+	var chosen: FileChoice = request.answer
 	if assert_not_null(chosen):
 		assert_eq(chosen.path, "/home/tester/notes.txt")
 	await _settle(saving)
@@ -159,7 +158,7 @@ func test_a_file_name_typed_after_entering_a_typed_folder_is_saved_in_that_folde
 	await _start()
 	rig.file_system.directories["/home/tester/docs"] = true
 	var saving := await _open(vm.save_as)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 	var dialog := _dialog() as OpenSaveDialog
@@ -170,7 +169,7 @@ func test_a_file_name_typed_after_entering_a_typed_folder_is_saved_in_that_folde
 	await _enter()
 
 	assert_true(request.is_done)
-	var chosen: Requests.FileChoice = request.answer
+	var chosen: FileChoice = request.answer
 	if assert_not_null(chosen):
 		assert_eq(chosen.path, "/home/tester/docs/a.txt")
 		assert_eq(chosen.encoding, FileEncoding.ANSI)
@@ -180,7 +179,7 @@ func test_a_file_name_typed_after_entering_a_typed_folder_is_saved_in_that_folde
 func test_entering_a_folder_from_the_list_keeps_the_file_name_that_was_typed() -> void:
 	await _start()
 	rig.file_system.listings["/home/tester"] = [
-		DirectoryEntry.new("docs", "/home/tester/docs", true, 0, 0)]
+		DirectoryEntry.create("docs", "/home/tester/docs", true, 0, 0)]
 	var saving := await _open(vm.save_as)
 	var dialog := _dialog() as OpenSaveDialog
 	await _replace_text(dialog.name_box, "report")
@@ -200,7 +199,7 @@ func test_f11_a_folder_that_cannot_be_listed_says_why_instead_of_looking_empty()
 	await _start()
 	rig.file_system.unreadable["/home/tester"] = "Permission denied"
 	var opening := await _open(vm.open_document)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 	var dialog := _dialog() as OpenSaveDialog
@@ -218,7 +217,7 @@ func test_f11_a_start_folder_that_has_been_deleted_falls_back_to_the_nearest_one
 	rig.file_system.missing_directories["/home/tester/gone/deeper"] = true
 	rig.file_system.missing_directories["/home/tester/gone"] = true
 	var opening := await _open(vm.open_document)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 	var dialog := _dialog() as OpenSaveDialog
@@ -232,9 +231,9 @@ func test_f11_a_start_folder_that_has_been_deleted_falls_back_to_the_nearest_one
 
 
 func test_a_combo_box_with_no_options_draws_instead_of_crashing() -> void:
-	var combo := XpComboBox.new(PackedStringArray(), 120.0)
+	var combo := XpComboBox.create(PackedStringArray(), 120.0)
 	combo.position = Vector2(10, 10)
-	combo.size = Vector2(120, XpMetrics.FIELD_HEIGHT)
+	combo.size = Vector2(120, XpMetrics.field_height())
 	tree.root.add_child(combo)
 	extras.append(combo)
 	await wait_frames(2)
@@ -250,11 +249,11 @@ func test_a_combo_box_with_no_options_draws_instead_of_crashing() -> void:
 # ---- A combo box that is not enabled ----
 
 func _script_combo(enabled: bool) -> XpComboBox:
-	var combo := XpComboBox.new(PackedStringArray(["Western", "Greek"]), 120.0)
+	var combo := XpComboBox.create(PackedStringArray(["Western", "Greek"]), 120.0)
 	combo.accessible_name = "Script"
 	combo.enabled = enabled
 	combo.position = Vector2(10, 10)
-	combo.size = Vector2(120, XpMetrics.FIELD_HEIGHT)
+	combo.size = Vector2(120, XpMetrics.field_height())
 	tree.root.add_child(combo)
 	extras.append(combo)
 	return combo
@@ -357,7 +356,7 @@ func test_an_empty_go_to_box_keeps_the_dialog_open() -> void:
 	await _replace_text(dialog.line_box, "")
 	await _enter()
 
-	assert_true(vm.modal() is Requests.GoToRequest)
+	assert_true(vm.modal() is GoToRequest)
 	await _close(going)
 
 
@@ -367,7 +366,7 @@ func test_f09_the_last_search_text_is_selected_when_find_opens() -> void:
 	await _start()
 	rig.type_text("the fox jumps")
 	rig.select(0, 0)
-	vm.find_next(SearchOptions.new("fox"))
+	vm.find_next(SearchOptions.create("fox"))
 	vm.show_find(false)
 	await wait_frames(3)
 
@@ -382,7 +381,7 @@ func test_f17_replace_searches_down_even_after_an_earlier_find_went_up() -> void
 	await _start()
 	rig.type_text("a b a b a")
 	rig.select(9, 9)
-	vm.find_next(SearchOptions.new("b", false, false, false))
+	vm.find_next(SearchOptions.create("b", false, false, false))
 	assert_false(vm.last_search().forward)
 
 	vm.show_find(true)
@@ -484,7 +483,7 @@ func test_f06_enter_with_a_bad_margin_keeps_the_dialog_open_and_says_why() -> vo
 	await _replace_text(dialog.bottom_box, "6")
 	await _enter()
 
-	assert_true(vm.modal() is Requests.PageSetupRequest)
+	assert_true(vm.modal() is PageSetupRequest)
 	assert_true(dialog.error_label.visible)
 	assert_eq(dialog.error_label.text, "The top and bottom margins leave no room to print.")
 	await _close(setting_up)
@@ -514,7 +513,7 @@ func test_f20_dragged_far_beyond_the_right_and_bottom_edges_the_title_bar_stays_
 
 	var frame := dialog.get_global_rect()
 	assert_true(frame.position.x <= 600 - 48, "a grip stays on screen sideways (left is %s)" % frame.position.x)
-	assert_true(frame.position.y <= 404 - XpMetrics.DIALOG_TITLE_HEIGHT, "top is %s" % frame.position.y)
+	assert_true(frame.position.y <= 404 - XpMetrics.dialog_title_height(), "top is %s" % frame.position.y)
 	assert_true(frame.position.y > 100, "it did move down (top is %s)" % frame.position.y)
 	await _close(going)
 
@@ -554,12 +553,12 @@ func test_f20_the_dialog_follows_the_pointer_back_at_once_with_no_dead_zone() ->
 
 func test_f20_a_dialog_taller_than_the_window_starts_with_its_title_bar_at_the_top_edge() -> void:
 	# Open wants about 380 px, and the smallest window is 310.
-	await _start(null, Vector2(NotepadSettings.MINIMUM_WINDOW_WIDTH, NotepadSettings.MINIMUM_WINDOW_HEIGHT))
+	await _start(null, Vector2(NotepadSettings.minimum_window_width(), NotepadSettings.minimum_window_height()))
 	var opening := await _open(vm.open_document)
 	var dialog := _dialog()
 
 	var frame := dialog.get_global_rect()
-	assert_true(frame.size.y > NotepadSettings.MINIMUM_WINDOW_HEIGHT, "the dialog is taller than this window")
+	assert_true(frame.size.y > NotepadSettings.minimum_window_height(), "the dialog is taller than this window")
 	assert_eq(frame.position.y, 0.0)
 	# The Flutter dialog was also squeezed to the window's height. This one keeps its size,
 	# since its content has a fixed height, and only its title bar is held inside.
@@ -648,8 +647,8 @@ func test_combo_box_takes_keyboard_focus_navigates_with_arrows_and_restores_focu
 func test_open_dialog_clicking_folder_after_file_clears_file_name_and_enters_folder() -> void:
 	await _start()
 	rig.file_system.listings["/home/tester"] = [
-		DirectoryEntry.new("docs", "/home/tester/docs", true, 0, 0),
-		DirectoryEntry.new("notes.txt", "/home/tester/notes.txt", false, 12, 0),
+		DirectoryEntry.create("docs", "/home/tester/docs", true, 0, 0),
+		DirectoryEntry.create("notes.txt", "/home/tester/notes.txt", false, 12, 0),
 	]
 	rig.file_system.listings["/home/tester/docs"] = []
 	var opening := await _open(vm.open_document)
@@ -669,8 +668,8 @@ func test_open_dialog_clicking_folder_after_file_clears_file_name_and_enters_fol
 func test_file_list_view_navigates_with_arrow_keys_and_activates_on_enter() -> void:
 	await _start()
 	rig.file_system.listings["/home/tester"] = [
-		DirectoryEntry.new("docs", "/home/tester/docs", true, 0, 0),
-		DirectoryEntry.new("notes.txt", "/home/tester/notes.txt", false, 12, 0),
+		DirectoryEntry.create("docs", "/home/tester/docs", true, 0, 0),
+		DirectoryEntry.create("notes.txt", "/home/tester/notes.txt", false, 12, 0),
 	]
 	rig.file_system.listings["/home/tester/docs"] = []
 	var opening := await _open(vm.open_document)
@@ -709,7 +708,7 @@ func test_help_dialog_scrolls_with_keyboard_navigation_keys() -> void:
 
 
 func test_dialogs_shrink_horizontally_to_fit_minimum_width_window() -> void:
-	var min_win := Vector2(NotepadSettings.MINIMUM_WINDOW_WIDTH, NotepadSettings.MINIMUM_WINDOW_HEIGHT)
+	var min_win := Vector2(NotepadSettings.minimum_window_width(), NotepadSettings.minimum_window_height())
 	await _start(null, min_win)
 	for cmd in [vm.open_document, vm.show_font]:
 		var pending := await _open(cmd)

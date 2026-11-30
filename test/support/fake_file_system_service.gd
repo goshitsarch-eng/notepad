@@ -17,19 +17,19 @@ var unreadable: Dictionary = {}
 var listings: Dictionary = {}
 
 
-func home_directory() -> String:
+func _home_directory() -> String:
 	return "/home/tester"
 
 
-func file_exists(path: String) -> bool:
+func _file_exists(path: String) -> bool:
 	return existing.has(path)
 
 
-func directory_exists(path: String) -> bool:
+func _directory_exists(path: String) -> bool:
 	return directories.has(path)
 
 
-func list_directory(directory: String, _filter: FileTypeFilter) -> Result:
+func _list_directory(directory: String, _filter: FileTypeFilter) -> Result:
 	listed.append(directory)
 	if missing_directories.has(directory):
 		return Result.failure(FileError.make(

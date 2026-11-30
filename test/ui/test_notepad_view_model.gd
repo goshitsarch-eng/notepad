@@ -2,7 +2,6 @@ extends TestCase
 ## The view model, on fakes: the document's life, editing, Find and Replace, the view options and
 ## the menus. (Ported from the Flutter version's notepad_view_model_test.)
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 var rig: ViewModelRig
 var vm: NotepadViewModel
@@ -33,11 +32,11 @@ func test_typing_marks_the_document_modified_saving_clears_it_and_renames_it() -
 	assert_true(vm.is_modified())
 
 	var saving := Pending.start(vm.save)
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog == null:
 		return
-	assert_eq(dialog.mode, Requests.FileDialogMode.SAVE)
-	dialog.complete(Requests.FileChoice.new("/home/tester/notes.txt", FileEncoding.UTF8))
+	assert_eq(dialog.mode, DialogRequests.FileDialogMode.SAVE)
+	dialog.complete(FileChoice.create("/home/tester/notes.txt", FileEncoding.UTF8))
 	assert_true(await saving.wait())
 
 	assert_false(vm.is_modified())
@@ -51,10 +50,10 @@ func test_typing_marks_the_document_modified_saving_clears_it_and_renames_it() -
 func test_opening_a_file_loads_its_text_and_remembers_its_encoding() -> void:
 	rig.documents.files["/home/tester/a.txt"] = TextCodec.encode_text("first\nsecond", FileEncoding.UNICODE)
 	var opening := Pending.start(vm.open_document)
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog == null:
 		return
-	dialog.complete(Requests.FileChoice.new("/home/tester/a.txt", FileEncoding.ANSI))
+	dialog.complete(FileChoice.create("/home/tester/a.txt", FileEncoding.ANSI))
 	await opening.wait()
 
 	assert_eq(rig.text(), "first\nsecond")
@@ -67,11 +66,11 @@ func test_opening_a_file_loads_its_text_and_remembers_its_encoding() -> void:
 func test_new_asks_about_unsaved_changes_and_no_discards_them() -> void:
 	rig.type_text("draft")
 	var creating := Pending.start(vm.new_document)
-	var prompt: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var prompt: MessageRequest = modal_of(vm, MessageRequest)
 	if prompt == null:
 		return
 	assert_eq(prompt.text, "The text in the Untitled file has changed.\n\nDo you want to save the changes?")
-	prompt.complete(Requests.MessageChoice.NO)
+	prompt.complete(DialogRequests.MessageChoice.NO)
 	await creating.wait()
 
 	assert_eq(rig.text(), "")
@@ -81,10 +80,10 @@ func test_new_asks_about_unsaved_changes_and_no_discards_them() -> void:
 func test_cancel_on_the_save_prompt_keeps_the_text_and_the_window() -> void:
 	rig.type_text("draft")
 	var creating := Pending.start(vm.new_document)
-	var prompt: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var prompt: MessageRequest = modal_of(vm, MessageRequest)
 	if prompt == null:
 		return
-	prompt.complete(Requests.MessageChoice.CANCEL)
+	prompt.complete(DialogRequests.MessageChoice.CANCEL)
 	await creating.wait()
 
 	assert_eq(rig.text(), "draft")
@@ -94,18 +93,18 @@ func test_cancel_on_the_save_prompt_keeps_the_text_and_the_window() -> void:
 func test_closing_with_unsaved_changes_asks_first_and_can_be_cancelled() -> void:
 	rig.type_text("draft")
 	var closing := Pending.start(vm.request_exit)
-	var first: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var first: MessageRequest = modal_of(vm, MessageRequest)
 	if first == null:
 		return
-	first.complete(Requests.MessageChoice.CANCEL)
+	first.complete(DialogRequests.MessageChoice.CANCEL)
 	await closing.wait()
 	assert_false(rig.window.closed)
 
 	var leaving := Pending.start(vm.request_exit)
-	var second: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var second: MessageRequest = modal_of(vm, MessageRequest)
 	if second == null:
 		return
-	second.complete(Requests.MessageChoice.NO)
+	second.complete(DialogRequests.MessageChoice.NO)
 	await leaving.wait()
 	assert_true(rig.window.closed)
 
@@ -157,7 +156,7 @@ func test_find_next_selects_each_match_then_reports_when_none_is_left() -> void:
 	rig.type_text("one two one")
 	vm.text.deselect()
 	vm.text.set_caret_column(0)
-	var options := SearchOptions.new("one")
+	var options := SearchOptions.create("one")
 
 	assert_true(vm.find_next(options))
 	assert_eq(vm.text.get_selected_text(), "one")
@@ -168,23 +167,23 @@ func test_find_next_selects_each_match_then_reports_when_none_is_left() -> void:
 	assert_eq(vm.text.get_selection_from_column(), 8)
 
 	assert_false(vm.find_next(options))
-	var message: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var message: MessageRequest = modal_of(vm, MessageRequest)
 	if message == null:
 		return
 	assert_eq(message.text, "Cannot find \"one\"")
-	message.complete(Requests.MessageChoice.OK)
+	message.complete(DialogRequests.MessageChoice.OK)
 
 
 func test_replace_all_reports_the_count_and_rewrites_the_text() -> void:
 	rig.type_text("a a a")
-	assert_true(vm.replace_all_matches(SearchOptions.new("a"), "b"))
+	assert_true(vm.replace_all_matches(SearchOptions.create("a"), "b"))
 	assert_eq(rig.text(), "b b b")
 
 
 func test_replace_swaps_a_selected_match_then_moves_to_the_next_one() -> void:
 	rig.type_text("x x")
 	rig.select(0, 1)
-	assert_true(vm.replace_current(SearchOptions.new("x"), "y"))
+	assert_true(vm.replace_current(SearchOptions.create("x"), "y"))
 	assert_eq(rig.text(), "y x")
 	assert_eq(vm.text.get_selection_from_column(), 2)
 
@@ -245,22 +244,22 @@ func test_losing_window_focus_closes_an_open_menu() -> void:
 func test_find_next_is_enabled_only_after_a_search_has_been_made() -> void:
 	assert_eq(vm.last_search().query, "")
 	rig.type_text("abc")
-	vm.find_next(SearchOptions.new("b"))
+	vm.find_next(SearchOptions.create("b"))
 	assert_eq(vm.last_search().query, "b")
 
 
 func test_saving_non_ansi_text_as_ansi_warns_first_and_cancel_keeps_the_file_unsaved() -> void:
 	rig.type_text("中文")
 	var saving := Pending.start(vm.save)
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog == null:
 		return
-	dialog.complete(Requests.FileChoice.new("/home/tester/cjk.txt", FileEncoding.ANSI))
-	var warning: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	dialog.complete(FileChoice.create("/home/tester/cjk.txt", FileEncoding.ANSI))
+	var warning: MessageRequest = modal_of(vm, MessageRequest)
 	if warning == null:
 		return
 	assert_contains(warning.text, "characters which will be lost")
-	warning.complete(Requests.MessageChoice.CANCEL)
+	warning.complete(DialogRequests.MessageChoice.CANCEL)
 
 	assert_false(await saving.wait())
 	assert_eq(rig.documents.writes, [])
@@ -270,14 +269,14 @@ func test_saving_non_ansi_text_as_ansi_warns_first_and_cancel_keeps_the_file_uns
 func test_ok_on_the_ansi_warning_saves_anyway() -> void:
 	rig.type_text("中文")
 	var saving := Pending.start(vm.save)
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog == null:
 		return
-	dialog.complete(Requests.FileChoice.new("/home/tester/cjk.txt", FileEncoding.ANSI))
-	var warning: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	dialog.complete(FileChoice.create("/home/tester/cjk.txt", FileEncoding.ANSI))
+	var warning: MessageRequest = modal_of(vm, MessageRequest)
 	if warning == null:
 		return
-	warning.complete(Requests.MessageChoice.OK)
+	warning.complete(DialogRequests.MessageChoice.OK)
 
 	assert_true(await saving.wait())
 	assert_eq(rig.documents.writes[0]["text"], "中文")
@@ -286,10 +285,10 @@ func test_ok_on_the_ansi_warning_saves_anyway() -> void:
 func test_saving_a_file_keeps_the_encoding_it_was_opened_with() -> void:
 	rig.documents.files["/home/tester/wide.txt"] = TextCodec.encode_text("hi", FileEncoding.UNICODE_BIG_ENDIAN)
 	var opening := Pending.start(vm.open_document)
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog == null:
 		return
-	dialog.complete(Requests.FileChoice.new("/home/tester/wide.txt", FileEncoding.ANSI))
+	dialog.complete(FileChoice.create("/home/tester/wide.txt", FileEncoding.ANSI))
 	await opening.wait()
 
 	assert_true(await vm.save())
@@ -300,10 +299,10 @@ func test_saving_a_file_keeps_the_encoding_it_was_opened_with() -> void:
 func test_log_file_appends_time_and_date_on_open_and_can_be_undone() -> void:
 	rig.documents.files["/home/tester/diary.txt"] = TextCodec.encode_text(".LOG\nFirst entry", FileEncoding.ANSI)
 	var opening := Pending.start(vm.open_document)
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog == null:
 		return
-	dialog.complete(Requests.FileChoice.new("/home/tester/diary.txt", FileEncoding.ANSI))
+	dialog.complete(FileChoice.create("/home/tester/diary.txt", FileEncoding.ANSI))
 	await opening.wait()
 
 	assert_eq(rig.text(), ".LOG\nFirst entry\n3:05 PM 10/7/2026\n")
@@ -318,11 +317,11 @@ func test_files_dropped_opens_the_first_file_after_confirming_unsaved_changes() 
 	rig.type_text("unsaved")
 
 	var dropping := Pending.start(func() -> void: await vm.on_files_dropped(PackedStringArray(["/home/tester/dropped.txt"])))
-	var prompt: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var prompt: MessageRequest = modal_of(vm, MessageRequest)
 	assert_not_null(prompt)
 	if prompt == null:
 		return
-	prompt.complete(Requests.MessageChoice.NO)
+	prompt.complete(DialogRequests.MessageChoice.NO)
 	await dropping.wait()
 
 	assert_eq(rig.text(), "Dropped content")
@@ -331,17 +330,16 @@ func test_files_dropped_opens_the_first_file_after_confirming_unsaved_changes() 
 
 
 func test_command_line_switches_and_print_and_exit() -> void:
-	var MainScript = preload("res://src/main.gd")
-	var parsed_a: Dictionary = MainScript.parse_command_line(PackedStringArray(["/A", "/tmp/note.txt"]))
+	var parsed_a: Dictionary = NotepadMain.parse_command_line(PackedStringArray(["/A", "/tmp/note.txt"]))
 	assert_eq(parsed_a["encoding"], FileEncoding.ANSI)
 	assert_eq(parsed_a["path"], "/tmp/note.txt")
 	assert_false(parsed_a["print"])
 
-	var parsed_w: Dictionary = MainScript.parse_command_line(PackedStringArray(["/W", "wide.txt"]))
+	var parsed_w: Dictionary = NotepadMain.parse_command_line(PackedStringArray(["/W", "wide.txt"]))
 	assert_eq(parsed_w["encoding"], FileEncoding.UNICODE)
 	assert_eq(parsed_w["path"], "wide.txt")
 
-	var parsed_p: Dictionary = MainScript.parse_command_line(PackedStringArray(["/P", "/tmp/print.txt"]))
+	var parsed_p: Dictionary = NotepadMain.parse_command_line(PackedStringArray(["/P", "/tmp/print.txt"]))
 	assert_true(parsed_p["print"])
 	assert_eq(parsed_p["path"], "/tmp/print.txt")
 

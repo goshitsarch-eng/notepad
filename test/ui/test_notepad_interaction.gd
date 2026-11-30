@@ -2,7 +2,6 @@ extends TestCase
 ## The real screen driven as a user would: shortcuts, menus, Find and the caption. (Ported from
 ## the Flutter version's notepad_interaction_test.)
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 var rig: ViewModelRig
 var screen: NotepadScreen
@@ -11,7 +10,7 @@ var screen: NotepadScreen
 func before_each() -> void:
 	Clipboard.set_text("")
 	rig = ViewModelRig.new()
-	screen = NotepadScreen.new(rig.vm)
+	screen = NotepadScreen.create(rig.vm)
 	tree.root.add_child(screen)
 	await wait_frames(3)
 
@@ -32,14 +31,14 @@ func _click_text() -> void:
 func _row_center(index: int) -> Vector2:
 	var top := 3.0
 	for position in range(index):
-		top += XpMenuLayout.SEPARATOR_HEIGHT if screen.popup.items[position].is_separator else XpMetrics.MENU_ROW_HEIGHT
-	return screen.popup.get_global_rect().position + Vector2(40, top + XpMetrics.MENU_ROW_HEIGHT / 2.0)
+		top += XpMenuLayout.separator_height() if screen.popup.items[position].is_separator else XpMetrics.menu_row_height()
+	return screen.popup.get_global_rect().position + Vector2(40, top + XpMetrics.menu_row_height() / 2.0)
 
 
 ## The centre of the label of menu [param index] in the menu bar.
 func _label_center(index: int) -> Vector2:
 	var span := screen.menu_bar.label_span(index)
-	return screen.menu_bar.get_global_rect().position + Vector2(span.x + span.y / 2.0, XpMetrics.MENU_BAR_HEIGHT / 2.0)
+	return screen.menu_bar.get_global_rect().position + Vector2(span.x + span.y / 2.0, XpMetrics.menu_bar_height() / 2.0)
 
 
 func _message_button(label: String) -> XpButton:
@@ -62,7 +61,7 @@ func test_ctrl_n_after_typing_asks_to_save_and_no_discards_the_text() -> void:
 
 	await Sim.key(tree, KEY_N, {"ctrl": true})
 	await wait_frames(3)
-	assert_not_null(modal_of(rig.vm, Requests.MessageRequest))
+	assert_not_null(modal_of(rig.vm, MessageRequest))
 	assert_not_null(screen.modal_host)
 	await Sim.click(tree, Sim.center_of(_message_button("No")))
 	await wait_frames(2)
@@ -135,7 +134,7 @@ func test_ctrl_f_opens_find_and_find_next_selects_the_match() -> void:
 func test_f3_repeats_the_last_search_without_opening_find() -> void:
 	rig.vm.text.load_document("one two one")
 	await wait_frames(1)
-	rig.vm.find_next(SearchOptions.new("one"))
+	rig.vm.find_next(SearchOptions.create("one"))
 	await wait_frames(1)
 
 	await Sim.key(tree, KEY_F3)

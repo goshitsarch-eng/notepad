@@ -4,7 +4,6 @@ extends TestCase
 ## lies inside the window (or at least has its title bar there), has the right buttons with the
 ## default one first, puts keyboard focus where XP does, and is centred when it fits.
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 const WINDOW := Vector2(600, 404)
 
@@ -46,7 +45,7 @@ func _start(window_size: Vector2 = WINDOW, initial_path: String = "") -> void:
 		holder.size = window_size
 		tree.root.add_child(holder)
 		parent = holder
-	screen = NotepadScreen.new(vm)
+	screen = NotepadScreen.create(vm)
 	parent.add_child(screen)
 	vm.start(initial_path)
 	await wait_frames(3)
@@ -111,8 +110,8 @@ func _verify(dialog: XpDialogWindow, title: String, type: Variant, expected_butt
 			assert_false(button.is_default, "%s: only %s is the default button" % [title, buttons[default_index].label])
 		var box := button.get_global_rect()
 		assert_true(frame.encloses(box), "%s: button %s lies outside the dialog" % [title, button.label])
-		var minimum_width := 40.0 if button.label == "Up" else XpMetrics.BUTTON_WIDTH
-		assert_true(button.size.x >= minimum_width and button.size.y >= XpMetrics.BUTTON_HEIGHT,
+		var minimum_width := 40.0 if button.label == "Up" else XpMetrics.button_width()
+		assert_true(button.size.x >= minimum_width and button.size.y >= XpMetrics.button_height(),
 			"%s: button %s is too small (%s)" % [title, button.label, button.size])
 		if window.encloses(frame):
 			assert_true(window.encloses(box), "%s: button %s lies outside the window" % [title, button.label])
@@ -160,10 +159,10 @@ func test_message_save_changes() -> void:
 
 func test_message_with_a_single_ok_button() -> void:
 	await _start()
-	vm.find_next(SearchOptions.new("zzz"))
+	vm.find_next(SearchOptions.create("zzz"))
 	await wait_frames(3)
 	_verify(_modal_dialog(), "Notepad", MessageDialog, ["OK"], true)
-	vm.modal().complete(Requests.MessageChoice.OK)
+	vm.modal().complete(DialogRequests.MessageChoice.OK)
 
 
 func test_message_with_a_long_text_still_fits_the_window() -> void:
@@ -305,7 +304,7 @@ func test_replace() -> void:
 ## The smallest window the app allows is 400 by 310. Dialogs do not shrink with it, so the most
 ## that can be asked is that the title bar, which drags the dialog, stays within reach.
 func test_every_dialog_has_its_title_bar_within_reach_in_the_smallest_window() -> void:
-	var size := Vector2(NotepadSettings.MINIMUM_WINDOW_WIDTH, NotepadSettings.MINIMUM_WINDOW_HEIGHT)
+	var size := Vector2(NotepadSettings.minimum_window_width(), NotepadSettings.minimum_window_height())
 	await _start(size)
 	rig.type_text("draft")
 	var openers: Array = [

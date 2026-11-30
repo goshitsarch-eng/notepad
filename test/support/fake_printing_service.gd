@@ -12,7 +12,7 @@ var setups: Array[PageSetup] = []
 var failure: Variant = null
 
 
-func print_document(text: String, document_name: String, setup: PageSetup) -> Result:
+func _print_document(text: String, document_name: String, setup: PageSetup) -> Result:
 	printed.append(document_name)
 	printed_text.append(text)
 	setups.append(setup)

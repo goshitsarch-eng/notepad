@@ -8,7 +8,6 @@ extends TestCase
 ## nodes scrollable. Here no control offers a scroll action: the caption, the resize edges and
 ## the size grip are plain controls that describe nothing, and the title bar is only named.
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 const WINDOW := Vector2(600, 404)
 
@@ -19,10 +18,10 @@ var screen: NotepadScreen
 
 func before_each() -> void:
 	Clipboard.set_text("")
-	XpColors.dark = false
+	XpColors.set_dark(false)
 	rig = ViewModelRig.new()
 	vm = rig.vm
-	screen = NotepadScreen.new(vm)
+	screen = NotepadScreen.create(vm)
 	tree.root.add_child(screen)
 	await wait_frames(3)
 
@@ -245,7 +244,7 @@ func test_a_dialog_is_announced_by_its_title_and_its_fields_and_buttons_are_name
 
 
 func test_a_message_box_is_an_alert_dialog_with_named_buttons() -> void:
-	vm.find_next(SearchOptions.new("missing"))
+	vm.find_next(SearchOptions.create("missing"))
 	await _frames()
 
 	assert_not_null(vm.modal())
@@ -372,11 +371,11 @@ func test_the_window_behind_an_open_dialog_is_hidden_from_assistive_technology()
 func test_nothing_is_hidden_once_the_dialog_is_gone() -> void:
 	Pending.start(vm.show_about)
 	await _frames()
-	assert_not_null(XpAccessibility.modal_root)
+	assert_not_null(XpAccessibility.get_modal_root())
 
 	vm.modal().complete(true)
 	await _frames()
-	assert_null(XpAccessibility.modal_root)
+	assert_null(XpAccessibility.get_modal_root())
 	for entry in _all():
 		assert_false(entry["hidden"], str(entry.get("name")))
 
@@ -389,7 +388,7 @@ func test_the_title_bar_is_named_and_can_be_pressed_by_nothing() -> void:
 
 func test_the_list_of_a_dialog_rows_follow_its_scroll_position() -> void:
 	# A row scrolled out of view lies outside the box, so a reader does not offer it as on screen.
-	var box := XpListBox.new(PackedStringArray(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]), 40.0)
+	var box := XpListBox.create(PackedStringArray(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]), 40.0)
 	tree.root.add_child(box)
 	box.size = Vector2(100, 40)
 	await wait_frames(2)

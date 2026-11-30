@@ -1,7 +1,6 @@
 extends TestCase
 ## The view model with a document big enough to be shown through a window.
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 var rig: ViewModelRig
 var vm: NotepadViewModel
@@ -25,10 +24,10 @@ func after_each() -> void:
 func _open_big() -> void:
 	rig.documents.files["/home/tester/big.txt"] = TextCodec.encode_text(big_text, FileEncoding.UTF8)
 	var opening := Pending.start(vm.open_document)
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog == null:
 		return
-	dialog.complete(Requests.FileChoice.new("/home/tester/big.txt", FileEncoding.ANSI))
+	dialog.complete(FileChoice.create("/home/tester/big.txt", FileEncoding.ANSI))
 	await opening.wait()
 
 
@@ -56,18 +55,18 @@ func test_typing_in_a_big_file_marks_it_modified_and_save_writes_all_of_it() -> 
 
 func test_find_next_walks_through_matches_beyond_the_window() -> void:
 	await _open_big()
-	var options := SearchOptions.new("row 4500:")
+	var options := SearchOptions.create("row 4500:")
 	assert_true(vm.find_next(options))
 	assert_eq(vm.text.selected_document_text(), "row 4500:")
 	assert_eq(vm.status_text(), "Ln 4501, Col 10")
 	# Going backwards from there finds the match before it, near the start.
-	assert_true(vm.find_next(SearchOptions.new("row 1", false, false, false)))
+	assert_true(vm.find_next(SearchOptions.create("row 1", false, false, false)))
 	assert_true(vm.text.selected_document_text().begins_with("row 1"))
 
 
 func test_replace_all_works_on_the_whole_document_and_can_be_undone() -> void:
 	await _open_big()
-	assert_true(vm.replace_all_matches(SearchOptions.new("lazy"), "sleepy"))
+	assert_true(vm.replace_all_matches(SearchOptions.create("lazy"), "sleepy"))
 	assert_eq(vm.text.document_text(), big_text.replace("lazy", "sleepy"))
 	assert_true(vm.can_undo())
 	vm.undo()

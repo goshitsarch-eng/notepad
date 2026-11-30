@@ -10,7 +10,7 @@ var screen: NotepadScreen
 func before_each() -> void:
 	Clipboard.set_text("")
 	rig = ViewModelRig.new()
-	screen = NotepadScreen.new(rig.vm)
+	screen = NotepadScreen.create(rig.vm)
 	tree.root.add_child(screen)
 	await wait_frames(3)
 
@@ -38,8 +38,8 @@ func _press(keycode: int) -> void:
 func _row_center(index: int) -> Vector2:
 	var top := 3.0
 	for position in range(index):
-		top += XpMenuLayout.SEPARATOR_HEIGHT if screen.popup.items[position].is_separator else XpMetrics.MENU_ROW_HEIGHT
-	return screen.popup.get_global_rect().position + Vector2(40, top + XpMetrics.MENU_ROW_HEIGHT / 2.0)
+		top += XpMenuLayout.separator_height() if screen.popup.items[position].is_separator else XpMetrics.menu_row_height()
+	return screen.popup.get_global_rect().position + Vector2(40, top + XpMetrics.menu_row_height() / 2.0)
 
 
 func test_alt_space_opens_the_window_menu_with_its_commands() -> void:

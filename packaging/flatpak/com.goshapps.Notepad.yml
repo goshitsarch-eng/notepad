@@ -3,7 +3,8 @@
 # The Linux executable is exported from Godot first (godot --export-release "Linux x86_64"),
 # and packaging/flatpak/build.sh copies it next to this file in a scratch folder and runs
 # flatpak-builder on it, so the repository itself is not changed. The executable holds the
-# whole app, so there is nothing else to install.
+# engine and the app's data; the app's code is the native library next to it, which Godot
+# loads from the executable's folder under its exported name.
 app-id: com.goshapps.Notepad
 runtime: org.freedesktop.Platform
 runtime-version: '25.08'
@@ -21,12 +22,17 @@ modules:
     buildsystem: simple
     build-commands:
       - install -Dm755 xp_notepad /app/bin/xp_notepad
+      - install -Dm755 libnotepad.so "/app/bin/$(cat libnotepad.name)"
       - install -Dm644 com.goshapps.Notepad.desktop /app/share/applications/com.goshapps.Notepad.desktop
       - install -Dm644 com.goshapps.Notepad.metainfo.xml /app/share/metainfo/com.goshapps.Notepad.metainfo.xml
       - install -Dm644 com.goshapps.Notepad.svg /app/share/icons/hicolor/scalable/apps/com.goshapps.Notepad.svg
     sources:
       - type: file
         path: xp_notepad
+      - type: file
+        path: libnotepad.so
+      - type: file
+        path: libnotepad.name
       - type: file
         path: com.goshapps.Notepad.desktop
       - type: file

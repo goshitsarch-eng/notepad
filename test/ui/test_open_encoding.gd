@@ -2,7 +2,6 @@ extends TestCase
 ## The Open dialog's Encoding list, which XP has, and what the view model does with the choice.
 ## (Ported from the Flutter version's open_encoding_test.)
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 var rig: ViewModelRig
 var vm: NotepadViewModel
@@ -13,7 +12,7 @@ func before_each() -> void:
 	Clipboard.set_text("")
 	rig = ViewModelRig.new()
 	vm = rig.vm
-	screen = NotepadScreen.new(vm)
+	screen = NotepadScreen.create(vm)
 	tree.root.add_child(screen)
 	await wait_frames(3)
 
@@ -53,8 +52,8 @@ func _dialog() -> OpenSaveDialog:
 ## closed so that the open can finish.
 func _finish(opening: Pending) -> void:
 	await wait_frames(3)
-	if vm.modal() is Requests.MessageRequest:
-		vm.modal().complete(Requests.MessageChoice.OK)
+	if vm.modal() is MessageRequest:
+		vm.modal().complete(DialogRequests.MessageChoice.OK)
 	await opening.wait()
 
 
@@ -113,7 +112,7 @@ func test_the_open_dialog_has_an_encoding_list_that_starts_on_detecting_by_itsel
 
 func test_open_answers_with_no_encoding_when_none_was_chosen() -> void:
 	var opening := await _open(vm.open_document)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 
@@ -121,7 +120,7 @@ func test_open_answers_with_no_encoding_when_none_was_chosen() -> void:
 	await _enter()
 
 	assert_true(request.is_done)
-	var chosen: Requests.FileChoice = request.answer
+	var chosen: FileChoice = request.answer
 	if assert_not_null(chosen):
 		assert_eq(chosen.path, "/home/tester/notes.txt")
 		assert_eq(chosen.open_as, FileEncoding.DETECT)
@@ -130,7 +129,7 @@ func test_open_answers_with_no_encoding_when_none_was_chosen() -> void:
 
 func test_open_answers_with_the_encoding_the_user_chose() -> void:
 	var opening := await _open(vm.open_document)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 	var dialog := _dialog()
@@ -140,7 +139,7 @@ func test_open_answers_with_the_encoding_the_user_chose() -> void:
 	await _enter()
 
 	assert_true(request.is_done)
-	var chosen: Requests.FileChoice = request.answer
+	var chosen: FileChoice = request.answer
 	if assert_not_null(chosen):
 		assert_eq(chosen.open_as, FileEncoding.UNICODE)
 	await _finish(opening)
@@ -148,9 +147,9 @@ func test_open_answers_with_the_encoding_the_user_chose() -> void:
 
 func test_open_keeps_the_choice_when_a_file_is_opened_by_double_clicking_it() -> void:
 	rig.file_system.listings["/home/tester"] = [
-		DirectoryEntry.new("report.txt", "/home/tester/report.txt", false, 12, 0)]
+		DirectoryEntry.create("report.txt", "/home/tester/report.txt", false, 12, 0)]
 	var opening := await _open(vm.open_document)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 	var dialog := _dialog()
@@ -163,7 +162,7 @@ func test_open_keeps_the_choice_when_a_file_is_opened_by_double_clicking_it() ->
 	await wait_frames(2)
 
 	assert_true(request.is_done)
-	var chosen: Requests.FileChoice = request.answer
+	var chosen: FileChoice = request.answer
 	if assert_not_null(chosen):
 		assert_eq(chosen.path, "/home/tester/report.txt")
 		assert_eq(chosen.open_as, FileEncoding.UTF8)
@@ -177,7 +176,7 @@ func test_save_as_keeps_its_own_list_which_has_no_automatic_choice() -> void:
 		return
 
 	assert_not_null(dialog.encoding_combo)
-	assert_eq(dialog.encoding_combo.labels.size(), FileEncoding.ALL.size())
+	assert_eq(dialog.encoding_combo.labels.size(), FileEncoding.all().size())
 	assert_not_contains(dialog.encoding_combo.labels, "Detect automatically")
 
 	vm.modal().complete(null)
@@ -191,10 +190,10 @@ func test_opening_as_a_chosen_encoding_reads_the_file_as_that_encoding_and_keeps
 	var content := "日本語のテキストです。\n"
 	rig.documents.files["/home/tester/jp.txt"] = _utf16_little_endian_without_mark(content)
 	var opening := await _open(vm.open_document)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
-	request.complete(Requests.FileChoice.new("/home/tester/jp.txt", FileEncoding.ANSI, FileEncoding.UNICODE))
+	request.complete(FileChoice.create("/home/tester/jp.txt", FileEncoding.ANSI, FileEncoding.UNICODE))
 	await opening.wait()
 	await wait_frames(3)
 
@@ -208,10 +207,10 @@ func test_opening_as_a_chosen_encoding_reads_the_file_as_that_encoding_and_keeps
 func test_opening_detects_by_itself_when_no_encoding_is_chosen() -> void:
 	rig.documents.files["/home/tester/a.txt"] = TextCodec.encode_text("café", FileEncoding.UTF8)
 	var opening := await _open(vm.open_document)
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
-	request.complete(Requests.FileChoice.new("/home/tester/a.txt", FileEncoding.ANSI))
+	request.complete(FileChoice.create("/home/tester/a.txt", FileEncoding.ANSI))
 	await opening.wait()
 	await wait_frames(3)
 

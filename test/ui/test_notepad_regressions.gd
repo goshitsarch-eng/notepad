@@ -3,7 +3,6 @@ extends TestCase
 ## one dialog at a time, the window title and typing during a save. (Ported from the Flutter
 ## version's notepad_regressions_test.)
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 var rig: ViewModelRig
 var vm: NotepadViewModel
@@ -53,8 +52,8 @@ func test_a_window_dragged_below_the_minimum_is_brought_back_to_it() -> void:
 	rig.window.resized.emit()
 	await wait_seconds(0.3)
 
-	assert_eq(rig.window.size.x, NotepadSettings.MINIMUM_WINDOW_WIDTH)
-	assert_eq(rig.window.size.y, NotepadSettings.MINIMUM_WINDOW_HEIGHT)
+	assert_eq(rig.window.size.x, NotepadSettings.minimum_window_width())
+	assert_eq(rig.window.size.y, NotepadSettings.minimum_window_height())
 
 
 func test_a_resize_that_is_still_going_does_not_act_until_it_settles() -> void:
@@ -80,7 +79,7 @@ func test_a_resize_that_is_still_going_does_not_act_until_it_settles() -> void:
 			# Still inside the settle window, so the size has not been corrected yet.
 			assert_eq(rig.window.size.x, 300.0)
 			await wait_seconds(0.25)
-			assert_eq(rig.window.size.x, NotepadSettings.MINIMUM_WINDOW_WIDTH)
+			assert_eq(rig.window.size.x, NotepadSettings.minimum_window_width())
 			proved = true
 			break
 		await wait_seconds(0.3)
@@ -95,11 +94,11 @@ func test_a_second_dialog_does_not_replace_the_one_already_open() -> void:
 	var open: Variant = vm.modal()
 	var help_shown := Pending.start(vm.show_help)
 	assert_true(vm.modal() == open, "the open dialog stays")
-	assert_true(vm.modal() is Requests.AboutRequest)
+	assert_true(vm.modal() is AboutRequest)
 
 	# Closing About hands the screen to the Help that was waiting.
 	vm.modal().complete(null)
-	assert_true(vm.modal() is Requests.HelpRequest)
+	assert_true(vm.modal() is HelpRequest)
 	vm.modal().complete(null)
 	await about_shown.wait()
 	await help_shown.wait()
@@ -110,7 +109,7 @@ func test_a_close_request_is_ignored_while_a_dialog_is_open() -> void:
 	_start()
 	var about_shown := Pending.start(vm.show_about)
 	rig.window.close_requested.emit()
-	assert_true(vm.modal() is Requests.AboutRequest)
+	assert_true(vm.modal() is AboutRequest)
 	assert_false(rig.window.closed)
 	vm.modal().complete(null)
 	await about_shown.wait()
@@ -125,11 +124,11 @@ func test_a_missing_file_says_it_cannot_be_found() -> void:
 	vm = rig.vm
 	vm.start("/home/tester/notes/gone.txt")
 
-	var request: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var request: MessageRequest = modal_of(vm, MessageRequest)
 	if request == null:
 		return
 	assert_eq(request.text, "Cannot find \"gone.txt\". Make sure the path and file name are correct.")
-	request.complete(Requests.MessageChoice.OK)
+	request.complete(DialogRequests.MessageChoice.OK)
 
 
 # ---- Window title ----
