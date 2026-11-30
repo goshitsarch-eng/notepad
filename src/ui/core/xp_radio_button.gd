@@ -65,7 +65,7 @@ func _draw() -> void:
 	if is_selected:
 		draw_circle(Vector2(6.5, 6.5 + box_top), 2.5, XpColors.check_mark(), true, -1.0, true)
 	XpDraw.text_in(self, Rect2(19, 0, size.x - 19, size.y), label, XpColors.text())
-	if has_focus() and XpDraw.keyboard_active:
+	if has_focus() and XpDraw.get_keyboard_active():
 		var height := XpFonts.ui().get_height(XpFonts.ui_size())
 		XpDraw.focus_cue(self, Rect2(19, floorf((size.y - height) / 2.0), XpDraw.text_width(label), height),
 			XpColors.text())

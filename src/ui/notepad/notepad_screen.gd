@@ -430,7 +430,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if not (event is InputEventKey):
 		return
-	XpDraw.keyboard_active = true
+	XpDraw.set_keyboard_active(true)
 	var key := event as InputEventKey
 	if vm.modal() != null:
 		if key.pressed and key.keycode == KEY_ESCAPE and modal_host != null \
@@ -646,7 +646,7 @@ func _handle_menu_key(key: InputEventKey, open_index: int) -> void:
 ## Clicks outside an open menu close it. Clicks on the menu bar go to its labels. Right-clicks
 ## inside the editor open the editor context menu.
 func _on_pointer_down(event: InputEventMouseButton) -> void:
-	XpDraw.keyboard_active = false
+	XpDraw.set_keyboard_active(false)
 	if vm.menu_cue():
 		vm.set_menu_cue(false)
 	var position := event.position

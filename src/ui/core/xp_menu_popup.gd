@@ -40,7 +40,7 @@ func accessibility_info() -> Dictionary:
 	for index in range(items.size()):
 		var item := items[index]
 		if item.is_separator:
-			top += XpMenuLayout.SEPARATOR_HEIGHT
+			top += XpMenuLayout.separator_height()
 			continue
 		var row_index := index
 		var row := {"role": "menu_item_check" if item.checkable else "menu_item",
@@ -67,7 +67,7 @@ func _notification(what: int) -> void:
 func _row_at(y: float) -> int:
 	var top := 3.0
 	for index in range(items.size()):
-		var height := XpMenuLayout.SEPARATOR_HEIGHT if items[index].is_separator else XpMetrics.menu_row_height()
+		var height := XpMenuLayout.separator_height() if items[index].is_separator else XpMetrics.menu_row_height()
 		if y >= top and y < top + height:
 			return -1 if items[index].is_separator else index
 		top += height
@@ -102,7 +102,7 @@ func _draw() -> void:
 			var y := top + 2.0
 			draw_rect(Rect2(3, y, size.x - 6, 1), XpColors.rule_dark())
 			draw_rect(Rect2(3, y + 1, size.x - 6, 1), XpColors.rule_light())
-			top += XpMenuLayout.SEPARATOR_HEIGHT
+			top += XpMenuLayout.separator_height()
 			continue
 		var active := highlight == index and item.enabled
 		var color := XpColors.gray_text() if not item.enabled else (

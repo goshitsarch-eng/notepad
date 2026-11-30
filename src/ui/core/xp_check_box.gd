@@ -63,7 +63,7 @@ func _draw() -> void:
 		draw_polyline(points, XpColors.check_mark(), 2.0, true)
 	var label_box := Rect2(19, 0, size.x - 19, size.y)
 	XpDraw.text_in(self, label_box, label, XpColors.text())
-	if has_focus() and XpDraw.keyboard_active:
+	if has_focus() and XpDraw.get_keyboard_active():
 		var text_box := Rect2(19, floorf((size.y - XpFonts.ui().get_height(XpFonts.ui_size())) / 2.0),
 			XpDraw.text_width(label), XpFonts.ui().get_height(XpFonts.ui_size()))
 		XpDraw.focus_cue(self, text_box, XpColors.text())

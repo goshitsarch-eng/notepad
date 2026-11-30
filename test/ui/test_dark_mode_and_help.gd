@@ -44,7 +44,7 @@ func _label_center(index: int) -> Vector2:
 func _row_center(index: int) -> Vector2:
 	var top := 3.0
 	for position in range(index):
-		top += XpMenuLayout.SEPARATOR_HEIGHT if screen.popup.items[position].is_separator else XpMetrics.menu_row_height()
+		top += XpMenuLayout.separator_height() if screen.popup.items[position].is_separator else XpMetrics.menu_row_height()
 	return screen.popup.get_global_rect().position + Vector2(40, top + XpMetrics.menu_row_height() / 2.0)
 
 

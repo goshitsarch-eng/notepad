@@ -372,11 +372,11 @@ func test_the_window_behind_an_open_dialog_is_hidden_from_assistive_technology()
 func test_nothing_is_hidden_once_the_dialog_is_gone() -> void:
 	Pending.start(vm.show_about)
 	await _frames()
-	assert_not_null(XpAccessibility.modal_root)
+	assert_not_null(XpAccessibility.get_modal_root())
 
 	vm.modal().complete(true)
 	await _frames()
-	assert_null(XpAccessibility.modal_root)
+	assert_null(XpAccessibility.get_modal_root())
 	for entry in _all():
 		assert_false(entry["hidden"], str(entry.get("name")))
 

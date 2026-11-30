@@ -131,7 +131,7 @@ func _draw() -> void:
 	draw_rect(rect, XpColors.paper() if enabled else XpColors.face())
 	XpDraw.border(self, rect, XpColors.text() if (has_focus() and enabled) else XpColors.edit_border())
 	var shown := labels[selected] if selected >= 0 and selected < labels.size() else (labels[0] if not labels.is_empty() else "")
-	var focused := has_focus() and enabled and not is_open() and XpDraw.keyboard_active
+	var focused := has_focus() and enabled and not is_open() and XpDraw.get_keyboard_active()
 	if focused:
 		draw_rect(Rect2(2, 2, maxf(0.0, size.x - 20), maxf(0.0, size.y - 4)), XpColors.highlight())
 	var color := XpColors.highlight_text() if focused else (XpColors.text() if enabled else XpColors.gray_text())
