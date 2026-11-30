@@ -128,8 +128,8 @@ func test_help_help_topics_lists_the_shortcuts_and_closes_with_ok() -> void:
 	if dialog == null:
 		return
 	# The table draws these rows.
-	assert_contains(HelpDialog.SHORTCUTS, ["Ctrl+N", "New document"])
-	assert_contains(HelpDialog.SHORTCUTS, ["F3", "Find next"])
+	assert_contains(HelpDialog.shortcuts(), ["Ctrl+N", "New document"])
+	assert_contains(HelpDialog.shortcuts(), ["F3", "Find next"])
 	assert_true(dialog.table.is_visible_in_tree())
 
 	await Sim.click(tree, Sim.center_of(_find_button(dialog, "OK")))
