@@ -2,7 +2,7 @@ class_name FontDialog
 extends XpDialogWindow
 ## Format > Font: family, style and size lists, with a sample line.
 
-var request: DialogRequests.FontRequest
+var request: FontRequest
 var family_list: XpListBox
 var style_list: XpListBox
 var size_list: XpListBox
@@ -16,7 +16,7 @@ var _style: int
 var _size: float
 
 
-func _init(font_request: DialogRequests.FontRequest) -> void:
+func _init(font_request: FontRequest) -> void:
 	init_dialog("Font", 500.0)
 	request = font_request
 	close_requested.connect(cancel)

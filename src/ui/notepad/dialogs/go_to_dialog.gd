@@ -6,11 +6,11 @@ extends XpDialogWindow
 ## goes to the last line, not a number to ignore.
 const _PAST_THE_END := 0x7FFFFFFF
 
-var request: DialogRequests.GoToRequest
+var request: GoToRequest
 var line_box: XpTextBox
 
 
-func _init(go_to_request: DialogRequests.GoToRequest) -> void:
+func _init(go_to_request: GoToRequest) -> void:
 	init_dialog("Go To Line", 230.0)
 	request = go_to_request
 	close_requested.connect(cancel)

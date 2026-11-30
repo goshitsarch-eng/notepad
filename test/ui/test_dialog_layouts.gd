@@ -4,7 +4,6 @@ extends TestCase
 ## lies inside the window (or at least has its title bar there), has the right buttons with the
 ## default one first, puts keyboard focus where XP does, and is centred when it fits.
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 const WINDOW := Vector2(600, 404)
 
@@ -163,7 +162,7 @@ func test_message_with_a_single_ok_button() -> void:
 	vm.find_next(SearchOptions.create("zzz"))
 	await wait_frames(3)
 	_verify(_modal_dialog(), "Notepad", MessageDialog, ["OK"], true)
-	vm.modal().complete(Requests.MessageChoice.OK)
+	vm.modal().complete(DialogRequests.MessageChoice.OK)
 
 
 func test_message_with_a_long_text_still_fits_the_window() -> void:

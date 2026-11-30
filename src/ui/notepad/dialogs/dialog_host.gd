@@ -3,27 +3,27 @@ extends Control
 ## Shows the blocking dialog for a request centred over the window. The barrier keeps clicks
 ## from reaching the text until the dialog is answered.
 
-var request: DialogRequests.Request
+var request: DialogRequest
 var dialog: XpDialogWindow
 
 
-func _init(modal_request: DialogRequests.Request, view_model: NotepadViewModel) -> void:
+func _init(modal_request: DialogRequest, view_model: NotepadViewModel) -> void:
 	request = modal_request
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	Ui.anchor(self, Vector4(0, 0, 1, 1), Vector4.ZERO)
-	if request is DialogRequests.MessageRequest:
+	if request is MessageRequest:
 		dialog = MessageDialog.new(request)
-	elif request is DialogRequests.GoToRequest:
+	elif request is GoToRequest:
 		dialog = GoToDialog.new(request)
-	elif request is DialogRequests.FontRequest:
+	elif request is FontRequest:
 		dialog = FontDialog.new(request)
-	elif request is DialogRequests.PageSetupRequest:
+	elif request is PageSetupRequest:
 		dialog = PageSetupDialog.new(request)
-	elif request is DialogRequests.AboutRequest:
+	elif request is AboutRequest:
 		dialog = AboutDialog.new(request)
-	elif request is DialogRequests.HelpRequest:
+	elif request is HelpRequest:
 		dialog = HelpDialog.new(request)
-	elif request is DialogRequests.FileRequest:
+	elif request is FileRequest:
 		dialog = OpenSaveDialog.new(request, view_model.file_system)
 	add_child(dialog)
 

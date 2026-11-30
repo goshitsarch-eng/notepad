@@ -3,7 +3,6 @@ extends TestCase
 ## prompt of File > Open, the wording of error messages, large files and the file dialogs'
 ## start folder. (Ported from the Flutter version's audit_view_model_test.)
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 const SAVE_PROMPT := "Do you want to save the changes?"
 
@@ -29,9 +28,9 @@ func after_each() -> void:
 func _answer_save_prompts(choice: int) -> void:
 	for _i in range(8):
 		var request: Variant = vm.modal()
-		if request is Requests.MessageRequest and (request as Requests.MessageRequest).text.contains(SAVE_PROMPT):
+		if request is MessageRequest and (request as MessageRequest).text.contains(SAVE_PROMPT):
 			prompts += 1
-			(request as Requests.MessageRequest).complete(choice)
+			(request as MessageRequest).complete(choice)
 		else:
 			return
 
@@ -42,7 +41,7 @@ func _open_after_discarding(path_to_open: String) -> Pending:
 	rig.documents.files[path_to_open] = TextCodec.encode_text("from disk", FileEncoding.ANSI)
 	rig.type_text("unsaved")
 	var opening := Pending.start(vm.open_document)
-	_answer_save_prompts(Requests.MessageChoice.NO)
+	_answer_save_prompts(DialogRequests.MessageChoice.NO)
 	return opening
 
 
@@ -50,11 +49,11 @@ func _open_after_discarding(path_to_open: String) -> Pending:
 
 func test_answering_no_then_choosing_a_file_opens_it_without_a_second_prompt() -> void:
 	var opening := _open_after_discarding("/home/tester/a.txt")
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog == null:
 		return
-	dialog.complete(Requests.FileChoice.new("/home/tester/a.txt", FileEncoding.ANSI))
-	_answer_save_prompts(Requests.MessageChoice.NO)
+	dialog.complete(FileChoice.create("/home/tester/a.txt", FileEncoding.ANSI))
+	_answer_save_prompts(DialogRequests.MessageChoice.NO)
 	await opening.wait()
 
 	assert_eq(prompts, 1)
@@ -67,21 +66,21 @@ func test_answering_yes_saves_then_opens_the_file_with_no_second_prompt() -> voi
 	rig.documents.files["/home/tester/a.txt"] = TextCodec.encode_text("from disk", FileEncoding.ANSI)
 	rig.type_text("unsaved")
 	var opening := Pending.start(vm.open_document)
-	var prompt: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var prompt: MessageRequest = modal_of(vm, MessageRequest)
 	if prompt == null:
 		return
 	# Yes: the document has no name yet, so Save As is shown.
-	prompt.complete(Requests.MessageChoice.YES)
-	var save_dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	prompt.complete(DialogRequests.MessageChoice.YES)
+	var save_dialog: FileRequest = modal_of(vm, FileRequest)
 	if save_dialog == null:
 		return
-	assert_eq(save_dialog.mode, Requests.FileDialogMode.SAVE)
-	save_dialog.complete(Requests.FileChoice.new("/home/tester/mine.txt", FileEncoding.ANSI))
-	var open_dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	assert_eq(save_dialog.mode, DialogRequests.FileDialogMode.SAVE)
+	save_dialog.complete(FileChoice.create("/home/tester/mine.txt", FileEncoding.ANSI))
+	var open_dialog: FileRequest = modal_of(vm, FileRequest)
 	if open_dialog == null:
 		return
-	assert_eq(open_dialog.mode, Requests.FileDialogMode.OPEN)
-	open_dialog.complete(Requests.FileChoice.new("/home/tester/a.txt", FileEncoding.ANSI))
+	assert_eq(open_dialog.mode, DialogRequests.FileDialogMode.OPEN)
+	open_dialog.complete(FileChoice.create("/home/tester/a.txt", FileEncoding.ANSI))
 	await opening.wait()
 
 	assert_eq(rig.documents.writes.size(), 1)
@@ -93,7 +92,7 @@ func test_answering_yes_saves_then_opens_the_file_with_no_second_prompt() -> voi
 func test_cancel_on_the_prompt_opens_nothing() -> void:
 	rig.type_text("unsaved")
 	var opening := Pending.start(vm.open_document)
-	_answer_save_prompts(Requests.MessageChoice.CANCEL)
+	_answer_save_prompts(DialogRequests.MessageChoice.CANCEL)
 	await opening.wait()
 
 	assert_null(vm.modal())
@@ -102,15 +101,15 @@ func test_cancel_on_the_prompt_opens_nothing() -> void:
 
 func test_text_typed_while_the_file_is_read_still_gets_its_own_prompt() -> void:
 	var opening := _open_after_discarding("/home/tester/a.txt")
-	var request: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var request: FileRequest = modal_of(vm, FileRequest)
 	if request == null:
 		return
 	# The choice is delivered, but the read has not finished: the user keeps typing.
 	rig.documents.hold_reads = true
-	request.complete(Requests.FileChoice.new("/home/tester/a.txt", FileEncoding.ANSI))
+	request.complete(FileChoice.create("/home/tester/a.txt", FileEncoding.ANSI))
 	rig.type_text("unsaved, and more")
 	rig.documents.release_reads()
-	_answer_save_prompts(Requests.MessageChoice.CANCEL)
+	_answer_save_prompts(DialogRequests.MessageChoice.CANCEL)
 	await opening.wait()
 
 	assert_eq(prompts, 2, "the extra typing is new text the user has not agreed to lose")
@@ -123,33 +122,33 @@ func test_text_typed_while_the_save_before_an_open_is_still_running_gets_its_own
 	# A document that has a name and unsaved changes.
 	rig.type_text("first")
 	var naming := Pending.start(vm.save_as)
-	var naming_dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var naming_dialog: FileRequest = modal_of(vm, FileRequest)
 	if naming_dialog == null:
 		return
-	naming_dialog.complete(Requests.FileChoice.new("/home/tester/a.txt", FileEncoding.ANSI))
+	naming_dialog.complete(FileChoice.create("/home/tester/a.txt", FileEncoding.ANSI))
 	await naming.wait()
 	rig.type_text("second")
 
 	# Open, answer Yes, and keep typing while the write is in flight.
 	rig.documents.hold_writes = true
 	var opening := Pending.start(vm.open_document)
-	var prompt: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var prompt: MessageRequest = modal_of(vm, MessageRequest)
 	if prompt == null:
 		return
-	prompt.complete(Requests.MessageChoice.YES)
+	prompt.complete(DialogRequests.MessageChoice.YES)
 	rig.type_text("second, and more typed during the save")
 	rig.documents.release_writes()
-	var open_dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var open_dialog: FileRequest = modal_of(vm, FileRequest)
 	if open_dialog == null:
 		return
-	open_dialog.complete(Requests.FileChoice.new("/home/tester/b.txt", FileEncoding.ANSI))
+	open_dialog.complete(FileChoice.create("/home/tester/b.txt", FileEncoding.ANSI))
 
 	# The typing is in no file, so replacing it needs a prompt of its own.
-	var again: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var again: MessageRequest = modal_of(vm, MessageRequest)
 	if again == null:
 		return
 	assert_contains(again.text, SAVE_PROMPT)
-	again.complete(Requests.MessageChoice.CANCEL)
+	again.complete(DialogRequests.MessageChoice.CANCEL)
 	await opening.wait()
 	assert_eq(rig.text(), "second, and more typed during the save")
 
@@ -158,9 +157,9 @@ func test_text_typed_while_the_save_before_an_open_is_still_running_gets_its_own
 
 func _open_choosing(path_to_open: String) -> Pending:
 	var opening := Pending.start(vm.open_document)
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog != null:
-		dialog.complete(Requests.FileChoice.new(path_to_open, FileEncoding.ANSI))
+		dialog.complete(FileChoice.create(path_to_open, FileEncoding.ANSI))
 	return opening
 
 
@@ -169,11 +168,11 @@ func test_an_unreadable_file_says_why() -> void:
 		"Cannot open file", "/home/tester/secret.txt", FileError.Kind.OTHER, "Permission denied")
 	var opening := _open_choosing("/home/tester/secret.txt")
 
-	var message: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var message: MessageRequest = modal_of(vm, MessageRequest)
 	if message == null:
 		return
 	assert_eq(message.text, "Cannot open \"secret.txt\".\n\nPermission denied")
-	message.complete(Requests.MessageChoice.OK)
+	message.complete(DialogRequests.MessageChoice.OK)
 	await opening.wait()
 
 
@@ -182,12 +181,12 @@ func test_a_file_that_is_too_large_says_so() -> void:
 		"The file is too large. Notepad opens files up to 64 MB", "/home/tester/huge.txt")
 	var opening := _open_choosing("/home/tester/huge.txt")
 
-	var message: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var message: MessageRequest = modal_of(vm, MessageRequest)
 	if message == null:
 		return
 	assert_contains(message.text, "too large")
 	assert_contains(message.text, "64 MB")
-	message.complete(Requests.MessageChoice.OK)
+	message.complete(DialogRequests.MessageChoice.OK)
 	await opening.wait()
 
 
@@ -197,11 +196,11 @@ func test_a_missing_file_keeps_the_xp_wording() -> void:
 		"No such file or directory")
 	var opening := _open_choosing("/home/tester/gone.txt")
 
-	var message: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var message: MessageRequest = modal_of(vm, MessageRequest)
 	if message == null:
 		return
 	assert_eq(message.text, "Cannot find \"gone.txt\". Make sure the path and file name are correct.")
-	message.complete(Requests.MessageChoice.OK)
+	message.complete(DialogRequests.MessageChoice.OK)
 	await opening.wait()
 
 
@@ -210,16 +209,16 @@ func test_a_save_that_fails_names_the_folder_and_the_reason() -> void:
 		"Cannot open file", "/readonly/a.txt", FileError.Kind.OTHER, "Read-only file system")
 	rig.type_text("text")
 	var saving := Pending.start(vm.save_as)
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog == null:
 		return
-	dialog.complete(Requests.FileChoice.new("/readonly/a.txt", FileEncoding.ANSI))
+	dialog.complete(FileChoice.create("/readonly/a.txt", FileEncoding.ANSI))
 
-	var message: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var message: MessageRequest = modal_of(vm, MessageRequest)
 	if message == null:
 		return
 	assert_eq(message.text, "Cannot save \"a.txt\" in \"/readonly\".\n\nRead-only file system")
-	message.complete(Requests.MessageChoice.OK)
+	message.complete(DialogRequests.MessageChoice.OK)
 	assert_false(await saving.wait())
 	assert_true(vm.is_modified(), "a failed save leaves the document unsaved")
 
@@ -229,16 +228,16 @@ func test_an_error_with_no_usable_reason_still_gives_a_message() -> void:
 	rig.documents.write_failure = "no reason a person could use"
 	rig.type_text("text")
 	var saving := Pending.start(vm.save_as)
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog == null:
 		return
-	dialog.complete(Requests.FileChoice.new("/home/tester/a.txt", FileEncoding.ANSI))
+	dialog.complete(FileChoice.create("/home/tester/a.txt", FileEncoding.ANSI))
 
-	var message: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var message: MessageRequest = modal_of(vm, MessageRequest)
 	if message == null:
 		return
 	assert_eq(message.text, "Cannot save \"a.txt\" in \"/home/tester\".")
-	message.complete(Requests.MessageChoice.OK)
+	message.complete(DialogRequests.MessageChoice.OK)
 	await saving.wait()
 
 
@@ -262,24 +261,24 @@ func _open_big() -> Pending:
 
 func test_the_large_file_warning_says_what_is_wrong_and_offers_yes_and_no() -> void:
 	var opening := _open_big()
-	var warning: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var warning: MessageRequest = modal_of(vm, MessageRequest)
 	if warning == null:
 		return
 
 	assert_contains(warning.text, "\"big.txt\" is large")
 	assert_contains(warning.text, "takes a while")
-	assert_eq(warning.choices, [Requests.MessageChoice.YES, Requests.MessageChoice.NO])
-	assert_eq(warning.icon, Requests.MessageIcon.WARNING)
-	warning.complete(Requests.MessageChoice.NO)
+	assert_eq(warning.choices, [DialogRequests.MessageChoice.YES, DialogRequests.MessageChoice.NO])
+	assert_eq(warning.icon, DialogRequests.MessageIcon.WARNING)
+	warning.complete(DialogRequests.MessageChoice.NO)
 	await opening.wait()
 
 
 func test_yes_opens_the_large_file() -> void:
 	var opening := _open_big()
-	var warning: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var warning: MessageRequest = modal_of(vm, MessageRequest)
 	if warning == null:
 		return
-	warning.complete(Requests.MessageChoice.YES)
+	warning.complete(DialogRequests.MessageChoice.YES)
 	await opening.wait()
 
 	assert_null(vm.modal())
@@ -291,19 +290,19 @@ func test_no_leaves_the_current_document_alone() -> void:
 	vm.large_document_characters = LARGE_LIMIT
 	rig.type_text("my notes")
 	var opening := Pending.start(vm.open_document)
-	var prompt: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	var prompt: MessageRequest = modal_of(vm, MessageRequest)
 	if prompt == null:
 		return
-	prompt.complete(Requests.MessageChoice.NO) # discard my notes
+	prompt.complete(DialogRequests.MessageChoice.NO) # discard my notes
 	rig.documents.files["/home/tester/big.txt"] = TextCodec.encode_text(_big(), FileEncoding.ANSI)
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog == null:
 		return
-	dialog.complete(Requests.FileChoice.new("/home/tester/big.txt", FileEncoding.ANSI))
-	var warning: Requests.MessageRequest = modal_of(vm, Requests.MessageRequest)
+	dialog.complete(FileChoice.create("/home/tester/big.txt", FileEncoding.ANSI))
+	var warning: MessageRequest = modal_of(vm, MessageRequest)
 	if warning == null:
 		return
-	warning.complete(Requests.MessageChoice.NO)
+	warning.complete(DialogRequests.MessageChoice.NO)
 	await opening.wait()
 
 	assert_eq(rig.text(), "my notes", "declining the big file keeps what was there")
@@ -332,7 +331,7 @@ func test_the_default_large_file_limit_is_16_million_characters() -> void:
 
 func test_save_as_starts_in_the_last_folder_used() -> void:
 	var saving := Pending.start(vm.save_as)
-	var dialog: Requests.FileRequest = modal_of(vm, Requests.FileRequest)
+	var dialog: FileRequest = modal_of(vm, FileRequest)
 	if dialog == null:
 		return
 	assert_eq(dialog.start_directory, "/home/tester")

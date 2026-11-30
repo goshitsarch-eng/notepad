@@ -2,12 +2,12 @@ class_name AboutDialog
 extends XpDialogWindow
 ## Help > About Notepad. It names this clone and carries no Microsoft branding.
 
-var request: DialogRequests.AboutRequest
+var request: AboutRequest
 var icon: Control
 var _ok: XpButton
 
 
-func _init(about_request: DialogRequests.AboutRequest) -> void:
+func _init(about_request: AboutRequest) -> void:
 	init_dialog("About Notepad", 330.0)
 	request = about_request
 	close_requested.connect(cancel)

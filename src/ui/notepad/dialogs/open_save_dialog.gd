@@ -7,7 +7,7 @@ const _WIDTH := 510.0
 const _LABEL_WIDTH := 72.0
 const _LIST_HEIGHT := 200.0
 
-var request: DialogRequests.FileRequest
+var request: FileRequest
 var file_system: FileSystemService
 var directory: String
 var encoding: int
@@ -32,7 +32,7 @@ var _folder_values: Array[String] = []
 var _name_from_list := false
 
 
-func _init(file_request: DialogRequests.FileRequest, files: FileSystemService) -> void:
+func _init(file_request: FileRequest, files: FileSystemService) -> void:
 	init_dialog("Save As" if file_request.mode == DialogRequests.FileDialogMode.SAVE else "Open", _WIDTH)
 	request = file_request
 	file_system = files
@@ -195,7 +195,7 @@ func activate(entry: DirectoryEntry) -> void:
 		# Keep typing in the file name box after entering a folder, as XP does.
 		name_box.grab_focus()
 		return
-	request.complete(DialogRequests.FileChoice.new(
+	request.complete(FileChoice.create(
 		entry.path, encoding, FileEncoding.DETECT if is_save_mode() else open_as))
 
 
@@ -237,12 +237,12 @@ func submit() -> void:
 	if not is_save_mode():
 		# A missing file is reported by the view model, so the user is told why nothing
 		# opened.
-		request.complete(DialogRequests.FileChoice.new(target, encoding, open_as))
+		request.complete(FileChoice.create(target, encoding, open_as))
 		return
 	var path := target
 	if not filter.extensions.is_empty() and typed.get_extension().is_empty():
 		path = target + filter.extensions[0]
-	request.complete(DialogRequests.FileChoice.new(path, encoding))
+	request.complete(FileChoice.create(path, encoding))
 
 
 func focus_target() -> Control:

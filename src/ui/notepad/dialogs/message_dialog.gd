@@ -3,11 +3,11 @@ extends XpDialogWindow
 ## The XP message box: an icon, the message, and a centred row of buttons. The first button is
 ## the default. Escape and the close button choose the cancelling answer.
 
-var request: DialogRequests.MessageRequest
+var request: MessageRequest
 var _buttons: Array[XpButton] = []
 
 
-func _init(message_request: DialogRequests.MessageRequest) -> void:
+func _init(message_request: MessageRequest) -> void:
 	init_dialog(message_request.title, 340.0)
 	request = message_request
 	alert = true

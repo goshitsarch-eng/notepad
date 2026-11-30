@@ -5,7 +5,6 @@ extends TestCase
 ## while the user types (F-05). (Ported from the Flutter version's findings_regression_test.
 ## The view-model-only half of it is in test_findings_view_model.)
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 var rig: ViewModelRig
 var vm: NotepadViewModel
@@ -129,7 +128,7 @@ func test_f01_an_out_of_range_size_keeps_the_dialog_open_and_says_why() -> void:
 	await _replace_text(dialog.size_box, "1700")
 	await _press("OK")
 
-	assert_true(vm.modal() is Requests.FontRequest)
+	assert_true(vm.modal() is FontRequest)
 	assert_eq(vm.font().size_points, 10.0)
 	assert_true(dialog.error_label.visible)
 	assert_contains(dialog.error_label.text, "1638")
@@ -243,7 +242,7 @@ func test_f03_after_a_cannot_find_message_closes_focus_returns_to_the_find_box()
 
 	await _replace_text(screen.find_dialog.find_box, "zzz")
 	await _enter()
-	assert_true(vm.modal() is Requests.MessageRequest)
+	assert_true(vm.modal() is MessageRequest)
 
 	await _press("OK")
 
@@ -308,7 +307,7 @@ func test_f05_edits_made_during_the_load_are_kept_and_the_save_prompt_decides() 
 	rig.documents.release_reads()
 	await wait_frames(3)
 
-	assert_true(vm.modal() is Requests.MessageRequest, "the save prompt is shown")
+	assert_true(vm.modal() is MessageRequest, "the save prompt is shown")
 	await _press("Cancel")
 	assert_eq(rig.text(), "typed")
 	assert_eq(vm.file_name(), "Untitled")

@@ -2,7 +2,7 @@ class_name PageSetupDialog
 extends XpDialogWindow
 ## File > Page Setup: header and footer text, and margins in inches.
 
-var request: DialogRequests.PageSetupRequest
+var request: PageSetupRequest
 var header_box: XpTextBox
 var footer_box: XpTextBox
 var left_box: XpTextBox
@@ -12,7 +12,7 @@ var bottom_box: XpTextBox
 var error_label: XpLabel
 
 
-func _init(setup_request: DialogRequests.PageSetupRequest) -> void:
+func _init(setup_request: PageSetupRequest) -> void:
 	init_dialog("Page Setup", 380.0)
 	request = setup_request
 	close_requested.connect(cancel)

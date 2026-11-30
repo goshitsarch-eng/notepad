@@ -31,12 +31,12 @@ const SHORTCUTS: Array = [
 	["Enter", "Press the highlighted button in a dialog"],
 ]
 
-var request: DialogRequests.HelpRequest
+var request: HelpRequest
 var table: _ShortcutTable
 var _ok: XpButton
 
 
-func _init(help_request: DialogRequests.HelpRequest) -> void:
+func _init(help_request: HelpRequest) -> void:
 	init_dialog("Notepad Help", 400.0)
 	request = help_request
 	close_requested.connect(cancel)

@@ -107,7 +107,7 @@ func assert_bytes(actual: PackedByteArray, expected: Array, message: String = ""
 
 
 ## The dialog the view model has open, which must be a [param type] (such as
-## DialogRequests.MessageRequest). Fails the test and returns null when it is not.
+## MessageRequest). Fails the test and returns null when it is not.
 func modal_of(vm: NotepadViewModel, type: Variant) -> Variant:
 	var request: Variant = vm.modal()
 	if request == null:

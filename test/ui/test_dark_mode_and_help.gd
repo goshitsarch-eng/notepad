@@ -7,7 +7,6 @@ extends TestCase
 ## the behavioural checks here: the palette switches, the text and menus take its colours, and
 ## the Help dialog opens in dark mode.
 
-const Requests = preload("res://src/ui/notepad/dialog_requests.gd")
 
 const _SAMPLE := "Dark mode test.\nSecond line of text."
 
@@ -123,7 +122,7 @@ func test_dark_mode_from_the_saved_settings_starts_the_window_dark() -> void:
 func test_help_help_topics_lists_the_shortcuts_and_closes_with_ok() -> void:
 	await _choose(4, "Help Topics")
 
-	assert_not_null(modal_of(rig.vm, Requests.HelpRequest))
+	assert_not_null(modal_of(rig.vm, HelpRequest))
 	var dialog := screen.modal_host.dialog as HelpDialog
 	assert_not_null(dialog)
 	if dialog == null:
