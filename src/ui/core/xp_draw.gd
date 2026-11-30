@@ -116,7 +116,7 @@ static func focus_cue(canvas: CanvasItem, box: Rect2, color: Color) -> void:
 
 ## The 13 by 13 box of a check box or a radio button, with its gradient and border.
 static func box_texture(circle: bool) -> Texture2D:
-	var key := "%s|%s" % [circle, XpColors.dark]
+	var key := "%s|%s" % [circle, XpColors.get_dark()]
 	if _box_textures.has(key):
 		return _box_textures[key]
 	var gradient := XpGradients.check_box()

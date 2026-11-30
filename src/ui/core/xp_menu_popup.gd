@@ -46,13 +46,13 @@ func accessibility_info() -> Dictionary:
 		var row := {"role": "menu_item_check" if item.checkable else "menu_item",
 			"name": MenuLabel.parse(item.label).text, "shortcut": item.shortcut,
 			"disabled": not item.enabled, "selected": index == highlight,
-			"rect": Rect2(1, top, size.x - 2, XpMetrics.MENU_ROW_HEIGHT)}
+			"rect": Rect2(1, top, size.x - 2, XpMetrics.menu_row_height())}
 		if item.checkable:
 			row["checked"] = item.checked
 		if item.enabled:
 			row["action"] = func(_data: Variant) -> void: activated.emit(row_index)
 		rows.append(row)
-		top += XpMetrics.MENU_ROW_HEIGHT
+		top += XpMetrics.menu_row_height()
 	return {"role": "menu", "name": "Menu", "children": rows}
 
 
@@ -67,7 +67,7 @@ func _notification(what: int) -> void:
 func _row_at(y: float) -> int:
 	var top := 3.0
 	for index in range(items.size()):
-		var height := XpMenuLayout.SEPARATOR_HEIGHT if items[index].is_separator else XpMetrics.MENU_ROW_HEIGHT
+		var height := XpMenuLayout.SEPARATOR_HEIGHT if items[index].is_separator else XpMetrics.menu_row_height()
 		if y >= top and y < top + height:
 			return -1 if items[index].is_separator else index
 		top += height
@@ -107,7 +107,7 @@ func _draw() -> void:
 		var active := highlight == index and item.enabled
 		var color := XpColors.gray_text() if not item.enabled else (
 			XpColors.highlight_text() if active else XpColors.text())
-		var row := Rect2(1, top, size.x - 2, XpMetrics.MENU_ROW_HEIGHT)
+		var row := Rect2(1, top, size.x - 2, XpMetrics.menu_row_height())
 		if active:
 			draw_rect(row, XpColors.highlight())
 		if item.checked:
@@ -117,9 +117,9 @@ func _draw() -> void:
 			draw_polyline(tick, color, 1.6, true)
 		var label := MenuLabel.parse(item.label)
 		var height := XpFonts.ui().get_height(XpFonts.ui_size())
-		label.draw(self, Vector2(1 + 22, top + floorf((XpMetrics.MENU_ROW_HEIGHT - height) / 2.0)),
+		label.draw(self, Vector2(1 + 22, top + floorf((XpMetrics.menu_row_height() - height) / 2.0)),
 			color, show_mnemonics)
 		if not item.shortcut.is_empty():
-			XpDraw.text_in(self, Rect2(1, top, size.x - 2 - 20, XpMetrics.MENU_ROW_HEIGHT),
+			XpDraw.text_in(self, Rect2(1, top, size.x - 2 - 20, XpMetrics.menu_row_height()),
 				item.shortcut, color, null, 0, HORIZONTAL_ALIGNMENT_RIGHT)
-		top += XpMetrics.MENU_ROW_HEIGHT
+		top += XpMetrics.menu_row_height()

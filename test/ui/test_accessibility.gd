@@ -19,7 +19,7 @@ var screen: NotepadScreen
 
 func before_each() -> void:
 	Clipboard.set_text("")
-	XpColors.dark = false
+	XpColors.set_dark(false)
 	rig = ViewModelRig.new()
 	vm = rig.vm
 	screen = NotepadScreen.new(vm)

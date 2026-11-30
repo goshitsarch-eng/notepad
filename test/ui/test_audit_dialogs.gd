@@ -234,7 +234,7 @@ func test_f11_a_start_folder_that_has_been_deleted_falls_back_to_the_nearest_one
 func test_a_combo_box_with_no_options_draws_instead_of_crashing() -> void:
 	var combo := XpComboBox.new(PackedStringArray(), 120.0)
 	combo.position = Vector2(10, 10)
-	combo.size = Vector2(120, XpMetrics.FIELD_HEIGHT)
+	combo.size = Vector2(120, XpMetrics.field_height())
 	tree.root.add_child(combo)
 	extras.append(combo)
 	await wait_frames(2)
@@ -254,7 +254,7 @@ func _script_combo(enabled: bool) -> XpComboBox:
 	combo.accessible_name = "Script"
 	combo.enabled = enabled
 	combo.position = Vector2(10, 10)
-	combo.size = Vector2(120, XpMetrics.FIELD_HEIGHT)
+	combo.size = Vector2(120, XpMetrics.field_height())
 	tree.root.add_child(combo)
 	extras.append(combo)
 	return combo
@@ -514,7 +514,7 @@ func test_f20_dragged_far_beyond_the_right_and_bottom_edges_the_title_bar_stays_
 
 	var frame := dialog.get_global_rect()
 	assert_true(frame.position.x <= 600 - 48, "a grip stays on screen sideways (left is %s)" % frame.position.x)
-	assert_true(frame.position.y <= 404 - XpMetrics.DIALOG_TITLE_HEIGHT, "top is %s" % frame.position.y)
+	assert_true(frame.position.y <= 404 - XpMetrics.dialog_title_height(), "top is %s" % frame.position.y)
 	assert_true(frame.position.y > 100, "it did move down (top is %s)" % frame.position.y)
 	await _close(going)
 

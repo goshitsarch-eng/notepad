@@ -21,10 +21,10 @@ var _hovered := false
 var _held := false
 
 
-func _init(button_label: String = "", button_default: bool = false, width: float = XpMetrics.BUTTON_WIDTH) -> void:
+func _init(button_label: String = "", button_default: bool = false, width: float = XpMetrics.button_width()) -> void:
 	label = button_label
 	is_default = button_default
-	custom_minimum_size = Vector2(width, XpMetrics.BUTTON_HEIGHT)
+	custom_minimum_size = Vector2(width, XpMetrics.button_height())
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_ARROW
 

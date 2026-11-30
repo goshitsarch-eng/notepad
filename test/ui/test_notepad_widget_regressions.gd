@@ -217,8 +217,8 @@ func test_an_encoding_list_opens_upward_and_stays_on_screen_near_the_edge() -> v
 	var combo := XpComboBox.new(labels, 200.0)
 	combo.selected = 3
 	var window := tree.root.get_visible_rect().size
-	combo.position = Vector2(0, window.y - XpMetrics.FIELD_HEIGHT)
-	combo.size = Vector2(200, XpMetrics.FIELD_HEIGHT)
+	combo.position = Vector2(0, window.y - XpMetrics.field_height())
+	combo.size = Vector2(200, XpMetrics.field_height())
 	_extras.append(combo)
 	tree.root.add_child(combo)
 	await wait_frames(2)

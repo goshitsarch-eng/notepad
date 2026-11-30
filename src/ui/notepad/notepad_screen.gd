@@ -9,8 +9,8 @@ const CONTEXT_MENU := NotepadViewModel.CONTEXT_MENU
 
 ## Where the title bar's icon, which opens the window menu, ends.
 const _ICON_RIGHT := 28.0
-const _BAR_TOP := XpMetrics.CAPTION_HEIGHT
-const _POPUP_TOP := XpMetrics.CAPTION_HEIGHT + XpMetrics.MENU_BAR_HEIGHT
+static var _BAR_TOP: float = XpMetrics.caption_height()
+static var _POPUP_TOP: float = XpMetrics.caption_height() + XpMetrics.menu_bar_height()
 
 var vm: NotepadViewModel
 var caption: XpCaption
@@ -45,31 +45,31 @@ func _init(view_model: NotepadViewModel) -> void:
 	caption.minimize_requested.connect(vm.minimize)
 	caption.close_requested.connect(func() -> void: _run(vm.request_exit))
 	caption.window_menu_requested.connect(func() -> void: _run(_toggle_window_menu.bind(true)))
-	Ui.anchor(caption, Vector4(0, 0, 1, 0), Vector4(0, 0, 0, XpMetrics.CAPTION_HEIGHT))
+	Ui.anchor(caption, Vector4(0, 0, 1, 0), Vector4(0, 0, 0, XpMetrics.caption_height()))
 	add_child(caption)
 
 	menu_bar = XpMenuBar.new()
 	menu_bar.pressed.connect(_on_menu_pressed)
 	menu_bar.hovered.connect(_on_menu_hovered)
 	Ui.anchor(menu_bar, Vector4(0, 0, 1, 0), Vector4(
-		XpMetrics.FRAME, _BAR_TOP, -XpMetrics.FRAME, _POPUP_TOP))
+		XpMetrics.frame(), _BAR_TOP, -XpMetrics.frame(), _POPUP_TOP))
 	add_child(menu_bar)
 
 	editor = XpEditor.new(vm.text)
 	# A single row of paper colour lies between the menu bar and the edit control.
 	Ui.anchor(editor, Vector4(0, 0, 1, 1), Vector4(
-		XpMetrics.FRAME, _POPUP_TOP + 1.0, -XpMetrics.FRAME, -XpMetrics.FRAME))
+		XpMetrics.frame(), _POPUP_TOP + 1.0, -XpMetrics.frame(), -XpMetrics.frame()))
 	add_child(editor)
 
 	status_bar = XpStatusBar.new()
 	status_bar.resize_requested.connect(func() -> void: vm.start_resizing(WindowService.Direction.BOTTOM_RIGHT))
 	Ui.anchor(status_bar, Vector4(0, 1, 1, 1), Vector4(
-		XpMetrics.FRAME, -XpMetrics.FRAME - XpMetrics.STATUS_BAR_HEIGHT, -XpMetrics.FRAME, -XpMetrics.FRAME))
+		XpMetrics.frame(), -XpMetrics.frame() - XpMetrics.status_bar_height(), -XpMetrics.frame(), -XpMetrics.frame()))
 	add_child(status_bar)
 
 	_add_resize_edges()
 	vm.changed.connect(_on_view_model_changed)
-	_dark_was = XpColors.dark
+	_dark_was = XpColors.get_dark()
 	_refresh()
 
 
@@ -111,8 +111,8 @@ func _on_resized() -> void:
 func _layout() -> void:
 	var status_visible := vm.status_bar_visible()
 	status_bar.visible = status_visible
-	var status_height := XpMetrics.STATUS_BAR_HEIGHT if status_visible else 0.0
-	editor.offset_bottom = -XpMetrics.FRAME - status_height
+	var status_height := XpMetrics.status_bar_height() if status_visible else 0.0
+	editor.offset_bottom = -XpMetrics.frame() - status_height
 	_layout_popup()
 	if find_dialog != null:
 		find_dialog.place(size)
@@ -121,7 +121,7 @@ func _layout() -> void:
 func _draw() -> void:
 	XpWindowFrame.draw(self, size, vm.is_active())
 	# The paper under the editor, including the row above it.
-	draw_rect(Rect2(XpMetrics.FRAME, _POPUP_TOP, size.x - 2.0 * XpMetrics.FRAME, 1.0), XpColors.paper())
+	draw_rect(Rect2(XpMetrics.frame(), _POPUP_TOP, size.x - 2.0 * XpMetrics.frame(), 1.0), XpColors.paper())
 
 
 func _add_resize_edges() -> void:
@@ -137,8 +137,8 @@ func _add_resize_edges() -> void:
 		[WindowService.Direction.BOTTOM_LEFT, Control.CURSOR_BDIAGSIZE],
 		[WindowService.Direction.BOTTOM_RIGHT, Control.CURSOR_FDIAGSIZE],
 	]
-	var frame := XpMetrics.FRAME
-	var top := XpMetrics.CAPTION_HEIGHT
+	var frame := XpMetrics.frame()
+	var top := XpMetrics.caption_height()
 	var placements: Array = [
 		[Vector4(0, 0, 0, 1), Vector4(0, top, frame, -frame)],
 		[Vector4(1, 0, 1, 1), Vector4(-frame, top, 0, -frame)],
@@ -172,8 +172,8 @@ func _on_view_model_changed() -> void:
 
 
 func _refresh() -> void:
-	if XpColors.dark != _dark_was:
-		_dark_was = XpColors.dark
+	if XpColors.get_dark() != _dark_was:
+		_dark_was = XpColors.get_dark()
 		propagate_call("xp_theme_changed")
 		queue_redraw()
 	caption.title = vm.window_title()
@@ -302,9 +302,9 @@ func open_context_menu(pos: Vector2, by_click: bool) -> void:
 	var items := NotepadMenus.build_context_menu(vm)
 	var popup_w := XpMenuLayout.popup_width(items)
 	var popup_h := XpMenuLayout.popup_height(items)
-	var max_x := maxf(XpMetrics.FRAME, size.x - XpMetrics.FRAME - popup_w)
-	var max_y := maxf(_POPUP_TOP, size.y - XpMetrics.FRAME - popup_h)
-	_context_menu_pos = Vector2(clampf(pos.x, XpMetrics.FRAME, max_x), clampf(pos.y, _POPUP_TOP, max_y))
+	var max_x := maxf(XpMetrics.frame(), size.x - XpMetrics.frame() - popup_w)
+	var max_y := maxf(_POPUP_TOP, size.y - XpMetrics.frame() - popup_h)
+	_context_menu_pos = Vector2(clampf(pos.x, XpMetrics.frame(), max_x), clampf(pos.y, _POPUP_TOP, max_y))
 	if by_click:
 		_highlight = -1
 		vm.open_menu_at(CONTEXT_MENU, true)
@@ -357,7 +357,7 @@ func _on_menu_hovered(index: int) -> void:
 func _menu_left(index: int) -> float:
 	if index == CONTEXT_MENU:
 		return _context_menu_pos.x
-	var left := XpMetrics.FRAME
+	var left := XpMetrics.frame()
 	if index == SYSTEM_MENU:
 		return left
 	var all := menus()

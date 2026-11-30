@@ -32,7 +32,7 @@ func _init(rows: PackedStringArray = PackedStringArray(), box_height: float = 15
 	_scroll.step = 1.0
 	_scroll.visible = false
 	_scroll.value_changed.connect(func(_value: float) -> void: queue_redraw())
-	Ui.anchor(_scroll, Vector4(1, 0, 1, 1), Vector4(-1.0 - XpMetrics.SCROLLBAR, 1, -1, -1))
+	Ui.anchor(_scroll, Vector4(1, 0, 1, 1), Vector4(-1.0 - XpMetrics.scrollbar(), 1, -1, -1))
 	add_child(_scroll)
 
 
@@ -161,7 +161,7 @@ func _draw() -> void:
 	XpDraw.border(self, Rect2(Vector2.ZERO, size),
 		XpColors.text() if has_focus() else XpColors.edit_border())
 	var top := int(_scroll.value)
-	var rows_width := size.x - 2.0 - (XpMetrics.SCROLLBAR if _scroll.visible else 0.0)
+	var rows_width := size.x - 2.0 - (XpMetrics.scrollbar() if _scroll.visible else 0.0)
 	var visible := _visible_rows() + 1
 	for offset in range(visible):
 		var index := top + offset

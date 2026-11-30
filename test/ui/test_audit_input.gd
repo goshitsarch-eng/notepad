@@ -183,10 +183,10 @@ func test_the_caption_buttons_still_work() -> void:
 # ---- F-07: every menu fits in the smallest window ----
 
 func test_the_tallest_popup_ends_above_the_bottom_frame_at_the_minimum_height() -> void:
-	var popup_top := XpMetrics.CAPTION_HEIGHT + XpMetrics.MENU_BAR_HEIGHT
+	var popup_top := XpMetrics.caption_height() + XpMetrics.menu_bar_height()
 	for menu in NotepadMenus.build(rig.vm):
 		var bottom := popup_top + XpMenuLayout.popup_height(menu.items)
-		assert_true(bottom + XpMetrics.FRAME <= NotepadSettings.MINIMUM_WINDOW_HEIGHT,
+		assert_true(bottom + XpMetrics.frame() <= NotepadSettings.MINIMUM_WINDOW_HEIGHT,
 			"the %s menu would be cut off in the smallest window" % menu.label)
 
 
@@ -203,14 +203,14 @@ func test_the_edit_menu_shows_its_last_item_at_the_minimum_window_size() -> void
 
 	assert_not_null(screen.popup)
 	var popup := screen.popup.get_global_rect()
-	assert_true(popup.end.y <= NotepadSettings.MINIMUM_WINDOW_HEIGHT - XpMetrics.FRAME,
+	assert_true(popup.end.y <= NotepadSettings.MINIMUM_WINDOW_HEIGHT - XpMetrics.frame(),
 		"the popup ends at %s" % popup.end.y)
 	# Time/Date is the last row, above the popup's bottom padding.
 	var items := screen.items_of(1)
 	assert_eq(items.back().label, "Time/&Date")
 	var last_bottom := popup.end.y - 3.0
 	# And it can be reached: a click on the row runs it.
-	await Sim.click(tree, Vector2(popup.position.x + 40, last_bottom - XpMetrics.MENU_ROW_HEIGHT / 2.0))
+	await Sim.click(tree, Vector2(popup.position.x + 40, last_bottom - XpMetrics.menu_row_height() / 2.0))
 	assert_eq(rig.text(), "3:05 PM 10/7/2026")
 
 

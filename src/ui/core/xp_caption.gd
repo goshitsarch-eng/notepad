@@ -38,8 +38,8 @@ var _dragging := false
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(0, XpMetrics.CAPTION_HEIGHT)
-	size = Vector2(0, XpMetrics.CAPTION_HEIGHT)
+	custom_minimum_size = Vector2(0, XpMetrics.caption_height())
+	size = Vector2(0, XpMetrics.caption_height())
 	var icon := XpPlainControl.new()
 	_icon = icon
 	_icon.position = Vector2(6, 7)

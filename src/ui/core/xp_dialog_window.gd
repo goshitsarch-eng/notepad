@@ -87,7 +87,7 @@ func _get_minimum_size() -> Vector2:
 	var inner := content.get_combined_minimum_size() if content != null else Vector2.ZERO
 	var w := _effective_width if _effective_width > 0.0 else dialog_width
 	# 11px of padding at the sides and above, and 8px above the 4px bottom frame.
-	return Vector2(maxf(w, inner.x + 22.0), XpMetrics.DIALOG_TITLE_HEIGHT + 11.0 + inner.y + 8.0 + XpMetrics.FRAME)
+	return Vector2(maxf(w, inner.x + 22.0), XpMetrics.dialog_title_height() + 11.0 + inner.y + 8.0 + XpMetrics.frame())
 
 
 func accessibility_info() -> Dictionary:
@@ -100,15 +100,15 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_ACCESSIBILITY_INVALIDATE:
 		XpAccessibility.release(self)
 	elif what == NOTIFICATION_SORT_CHILDREN:
-		fit_child_in_rect(_title_bar, Rect2(0, 0, size.x, XpMetrics.DIALOG_TITLE_HEIGHT))
+		fit_child_in_rect(_title_bar, Rect2(0, 0, size.x, XpMetrics.dialog_title_height()))
 		_title_label.position = Vector2(6, 0)
-		_title_label.size = Vector2(maxf(size.x - 6 - 26, 0.0), XpMetrics.DIALOG_TITLE_HEIGHT)
+		_title_label.size = Vector2(maxf(size.x - 6 - 26, 0.0), XpMetrics.dialog_title_height())
 		if _close_button != null:
 			_close_button.position = Vector2(size.x - 3 - 21, 2)
 		if content != null:
 			fit_child_in_rect(content, Rect2(
-				11, XpMetrics.DIALOG_TITLE_HEIGHT + 11,
-				size.x - 22, size.y - XpMetrics.DIALOG_TITLE_HEIGHT - 11 - 8 - XpMetrics.FRAME))
+				11, XpMetrics.dialog_title_height() + 11,
+				size.x - 22, size.y - XpMetrics.dialog_title_height() - 11 - 8 - XpMetrics.frame()))
 
 
 func _draw() -> void:
@@ -162,7 +162,7 @@ func clamp_offset(offset: Vector2, area: Vector2) -> Vector2:
 	var centre := (area - size) / 2.0
 	var min_x := minf(_GRAB - size.x, area.x - _GRAB)
 	var max_x := maxf(_GRAB - size.x, area.x - _GRAB)
-	var max_y := maxf(0.0, area.y - XpMetrics.DIALOG_TITLE_HEIGHT)
+	var max_y := maxf(0.0, area.y - XpMetrics.dialog_title_height())
 	return Vector2(
 		clampf(centre.x + offset.x, min_x, max_x) - centre.x,
 		clampf(centre.y + offset.y, 0.0, max_y) - centre.y)

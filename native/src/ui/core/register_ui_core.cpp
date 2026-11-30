@@ -4,3 +4,6 @@ using namespace godot;
 
 void register_ui_core_types() {
 }
+
+void unregister_ui_core_types() {
+}

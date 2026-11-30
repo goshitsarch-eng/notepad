@@ -15,8 +15,8 @@ var _grip_pressed := false
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(0, XpMetrics.STATUS_BAR_HEIGHT)
-	size = Vector2(0, XpMetrics.STATUS_BAR_HEIGHT)
+	custom_minimum_size = Vector2(0, XpMetrics.status_bar_height())
+	size = Vector2(0, XpMetrics.status_bar_height())
 
 
 func accessibility_info() -> Dictionary:

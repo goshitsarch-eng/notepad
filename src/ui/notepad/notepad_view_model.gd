@@ -85,7 +85,7 @@ func _init(
 	if clock_override.is_valid():
 		clock = clock_override
 	_settings = initial_settings
-	XpColors.dark = initial_settings.dark_mode
+	XpColors.set_dark(initial_settings.dark_mode)
 	XpTheme.refresh()
 	text = XpTextEdit.new()
 	text.configure(_settings.font, _settings.word_wrap)
@@ -470,7 +470,7 @@ func show_help() -> void:
 ## View > Dark Mode. The colours switch on the next frame and the choice is saved.
 func toggle_dark_mode() -> void:
 	_settings = _settings.copy_with({"dark_mode": not _settings.dark_mode})
-	XpColors.dark = _settings.dark_mode
+	XpColors.set_dark(_settings.dark_mode)
 	XpTheme.refresh()
 	text.xp_theme_changed()
 	_persist_settings()

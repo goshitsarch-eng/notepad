@@ -22,7 +22,7 @@ static func bar_label_width(label: String) -> float:
 static func popup_height(items: Array[XpMenuItem]) -> float:
 	var height := _FRAME_HEIGHT
 	for item in items:
-		height += SEPARATOR_HEIGHT if item.is_separator else XpMetrics.MENU_ROW_HEIGHT
+		height += SEPARATOR_HEIGHT if item.is_separator else XpMetrics.menu_row_height()
 	return height
 
 

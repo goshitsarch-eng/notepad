@@ -70,7 +70,7 @@ class _ShortcutTable extends Control:
 		_scroll.theme = XpTheme.shared()
 		_scroll.step = 1.0
 		_scroll.value_changed.connect(func(_value: float) -> void: queue_redraw())
-		Ui.anchor(_scroll, Vector4(1, 0, 1, 1), Vector4(-1.0 - XpMetrics.SCROLLBAR, 1, -1, -1))
+		Ui.anchor(_scroll, Vector4(1, 0, 1, 1), Vector4(-1.0 - XpMetrics.scrollbar(), 1, -1, -1))
 		add_child(_scroll)
 
 	func _notification(what: int) -> void:

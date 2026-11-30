@@ -37,7 +37,7 @@ func _init(list_height: float = 200.0) -> void:
 	_scroll.visible = false
 	_scroll.value_changed.connect(func(_value: float) -> void: queue_redraw())
 	Ui.anchor(_scroll, Vector4(1, 0, 1, 1),
-		Vector4(-1.0 - XpMetrics.SCROLLBAR, _HEADER_HEIGHT + 1.0, -1, -1))
+		Vector4(-1.0 - XpMetrics.scrollbar(), _HEADER_HEIGHT + 1.0, -1, -1))
 	add_child(_scroll)
 
 
@@ -169,7 +169,7 @@ func _draw() -> void:
 	_sync_scroll()
 	# The header, with the width of the scroll bar reserved at its end.
 	draw_rect(Rect2(0, 0, size.x, _HEADER_HEIGHT), XpColors.face())
-	var columns_start := size.x - XpMetrics.SCROLLBAR - _SIZE_WIDTH - _TYPE_WIDTH - _DATE_WIDTH
+	var columns_start := size.x - XpMetrics.scrollbar() - _SIZE_WIDTH - _TYPE_WIDTH - _DATE_WIDTH
 	XpDraw.text_in(self, Rect2(4, 0, columns_start, _HEADER_HEIGHT), "Name", XpColors.text())
 	XpDraw.text_in(self, Rect2(columns_start + 4, 0, _SIZE_WIDTH, _HEADER_HEIGHT), "Size", XpColors.text())
 	XpDraw.text_in(self, Rect2(columns_start + _SIZE_WIDTH + 4, 0, _TYPE_WIDTH, _HEADER_HEIGHT), "Type", XpColors.text())
@@ -187,7 +187,7 @@ func _draw() -> void:
 			XpDraw.text(self, Vector2(body.position.x + (body.size.x - width) / 2.0, top + index * line_height),
 				lines[index], XpColors.gray_text())
 		return
-	var rows_width := size.x - 2.0 - (XpMetrics.SCROLLBAR if _scroll.visible else 0.0)
+	var rows_width := size.x - 2.0 - (XpMetrics.scrollbar() if _scroll.visible else 0.0)
 	var name_width := rows_width - _SIZE_WIDTH - _TYPE_WIDTH - _DATE_WIDTH
 	var top_index := int(_scroll.value)
 	for offset in range(_visible_rows() + 1):

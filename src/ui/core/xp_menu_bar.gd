@@ -20,8 +20,8 @@ var _hover_index := -1
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(0, XpMetrics.MENU_BAR_HEIGHT)
-	size = Vector2(0, XpMetrics.MENU_BAR_HEIGHT)
+	custom_minimum_size = Vector2(0, XpMetrics.menu_bar_height())
+	size = Vector2(0, XpMetrics.menu_bar_height())
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 

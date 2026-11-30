@@ -28,7 +28,7 @@ var _popup: Control
 
 func _init(options: PackedStringArray = PackedStringArray(), box_width: float = 0.0) -> void:
 	labels = options
-	custom_minimum_size = Vector2(box_width, XpMetrics.FIELD_HEIGHT)
+	custom_minimum_size = Vector2(box_width, XpMetrics.field_height())
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_ARROW
 
