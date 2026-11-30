@@ -21,6 +21,7 @@
 #include "ui/notepad/notepad_menus.h"
 
 // The window
+#include "main.h"
 #include "ui/notepad/notepad_screen.h"
 #include "ui/notepad/notepad_view_model.h"
 
@@ -63,4 +64,5 @@ void register_notepad_types() {
 	GDREGISTER_CLASS(NotepadModalTurn);
 	GDREGISTER_CLASS(NotepadViewModel);
 	GDREGISTER_CLASS(NotepadScreen);
+	GDREGISTER_CLASS(NotepadMain);
 }

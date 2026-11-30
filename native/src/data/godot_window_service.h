@@ -30,7 +30,7 @@ public:
 
 	double configure_scale(double p_override_scale = 0.0);
 
-	// Set by main.gd and tools/shoot.gd before the window settles.
+	// Set by NotepadMain and tools/shoot.gd before the window settles.
 	double get_ui_scale_override() const { return _ui_scale_override; }
 	void set_ui_scale_override(double p_v) { _ui_scale_override = p_v; }
 

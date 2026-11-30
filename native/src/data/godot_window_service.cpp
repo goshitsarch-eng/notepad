@@ -266,7 +266,7 @@ void GodotWindowService::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("configure_scale", "override_scale"), &GodotWindowService::configure_scale, DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("get_ui_scale_override"), &GodotWindowService::get_ui_scale_override);
 	ClassDB::bind_method(D_METHOD("set_ui_scale_override", "value"), &GodotWindowService::set_ui_scale_override);
-	// Under its GDScript name, which main.gd and tools/shoot.gd set.
+	// Under its GDScript name, which tools/shoot.gd sets (NotepadMain sets it natively).
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "_ui_scale_override"), "set_ui_scale_override", "get_ui_scale_override");
 }
 
