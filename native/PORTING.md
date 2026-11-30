@@ -1,6 +1,10 @@
 # Porting GDScript to C++ (GDExtension)
 
-The app is moving from GDScript (`src/**/*.gd`) to C++ (`native/src/**`), one class at a time.
+**Status: complete.** All of `src/**/*.gd` is now C++ in `native/src/**`; only the tests
+(`test/`) and the tools (`tools/*.gd`) are GDScript. This file stays as the record of how GDScript
+names map to the native API, and as the rules for adding classes.
+
+The app moved from GDScript (`src/**/*.gd`) to C++ (`native/src/**`), one class at a time.
 Each C++ class keeps the GDScript `class_name`, so the GDScript that is left, the tests and the
 tools keep working. **The GDScript test suite is the regression oracle**: it must stay green after
 every class. Only adapt tests mechanically, where the API cannot be expressed natively (listed

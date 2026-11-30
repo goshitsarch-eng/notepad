@@ -91,7 +91,7 @@ tools/run_tests.sh --list
 ```
 
 Set `GODOT` to the executable if it is not `godot` on the path. The suite runs headless and holds
-454 tests across 35 test files: the domain and data layers, the view model, the screen driven with
+465 tests across 37 test files: the coroutine layer of the native code, the domain and data layers, the view model, the screen driven with
 simulated mouse and keyboard input, the dialogs, large-document editing (including a seeded fuzz test
 against a plain string), and the accessibility description of every control. On macOS (as an ordinary
 user), 453 pass and 1 skips (it requires Linux `/proc/cpuinfo`); on Linux as root, 4 permission tests
