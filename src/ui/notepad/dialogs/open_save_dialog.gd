@@ -72,16 +72,16 @@ func _init(file_request: DialogRequests.FileRequest, files: FileSystemService) -
 	var encoding_labels := PackedStringArray()
 	if not is_save:
 		encoding_labels.append("Detect automatically")
-	for kind in FileEncoding.ALL:
+	for kind in FileEncoding.all():
 		encoding_labels.append(FileEncoding.label(kind))
 	encoding_combo = XpComboBox.new(encoding_labels)
 	encoding_combo.accessible_name = "Encoding"
 	encoding_combo.selected = encoding if is_save else 0
 	encoding_combo.changed.connect(func(index: int) -> void:
 		if is_save:
-			encoding = FileEncoding.ALL[index]
+			encoding = FileEncoding.all()[index]
 		else:
-			open_as = FileEncoding.DETECT if index == 0 else FileEncoding.ALL[index - 1])
+			open_as = FileEncoding.DETECT if index == 0 else FileEncoding.all()[index - 1])
 	Ui.expand(encoding_combo)
 
 	var fields := Ui.expand(Ui.vbox([

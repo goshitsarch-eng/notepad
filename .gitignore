@@ -15,3 +15,11 @@ export_credentials.cfg
 
 # Python bytecode from packaging/icons/generate.py
 *.pyc
+
+# Native build output (GDExtension)
+/bin/
+*.os
+*.o
+*.obj
+.sconsign*.dblite
+native/godot-cpp/gen/

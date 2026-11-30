@@ -177,7 +177,7 @@ func test_save_as_keeps_its_own_list_which_has_no_automatic_choice() -> void:
 		return
 
 	assert_not_null(dialog.encoding_combo)
-	assert_eq(dialog.encoding_combo.labels.size(), FileEncoding.ALL.size())
+	assert_eq(dialog.encoding_combo.labels.size(), FileEncoding.all().size())
 	assert_not_contains(dialog.encoding_combo.labels, "Detect automatically")
 
 	vm.modal().complete(null)
