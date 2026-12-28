@@ -68,6 +68,7 @@ fn note(
 
 /// The lines of `text`, each at most `columns` characters, tabs expanded.
 fn wrap_lines(text: &str, columns: usize) -> Vec<String> {
+    let columns = columns.max(1);
     let mut out = Vec::new();
     for raw in text.split('\n') {
         let mut line = expand_tabs(raw, 8);
@@ -85,7 +86,11 @@ fn wrap_lines(text: &str, columns: usize) -> Vec<String> {
                     line = chars[char_cut + 1..].iter().collect();
                 }
                 _ => {
-                    out.push(window);
+                    // Hard break: emit exactly `columns` chars. The window
+                    // holds one lookahead char (so a space just past the
+                    // width still breaks at the space above); pushing the
+                    // whole window would print that char twice.
+                    out.push(chars[..columns].iter().collect());
                     line = chars[columns..].iter().collect();
                 }
             }
@@ -224,5 +229,36 @@ mod tests {
         let s = String::from_utf8_lossy(&pdf);
         assert!(s.contains("startxref"));
         assert!(s.contains("/Producer (XP Notepad)"));
+        assert!(s.contains("/Count 1"));
+        assert_eq!(s.matches("/Type /Page ").count(), 1);
+    }
+    #[test]
+    fn empty_text_and_wrap_edges() {
+        let now = DateTimeParts::new(2026, 10, 7, 15, 45, 0);
+        // An empty document still prints as one (blank) page.
+        let pdf = build_pdf("", "x.txt", &PageSetup::default(), &now);
+        let s = String::from_utf8_lossy(&pdf);
+        assert!(s.contains("/Count 1"));
+        assert_eq!(s.matches("/Type /Page ").count(), 1);
+        // Zero columns clamps to one character per line; a trailing line
+        // break keeps its empty last line; tabs expand before wrapping.
+        assert_eq!(wrap_lines("ab", 0), vec!["a", "b"]);
+        assert_eq!(wrap_lines("a\n", 10), vec!["a", ""]);
+        assert_eq!(wrap_lines("a\tb", 20), vec!["a       b"]);
+        assert_eq!(wrap_lines("", 5), vec![""]);
+    }
+    #[test]
+    fn hard_wrap_neither_duplicates_nor_overflows() {
+        // FIND-013: a spaceless token used to print its (columns+1)-th
+        // character twice and overflow the column width.
+        assert_eq!(wrap_lines("abcdef", 3), vec!["abc", "def"]);
+        assert_eq!(wrap_lines(" abcdef", 3), vec![" ab", "cde", "f"]);
+        for line in wrap_lines(" abcdef", 3) {
+            assert!(line.chars().count() <= 3, "{line:?}");
+        }
+        // Breaking at spaces is unchanged and drops the breaking space.
+        assert_eq!(wrap_lines("ab cd ef", 3), vec!["ab", "cd", "ef"]);
+        // Multibyte characters wrap by character, not by byte.
+        assert_eq!(wrap_lines("éééé", 3), vec!["ééé", "é"]);
     }
 }
