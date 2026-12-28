@@ -1,0 +1,736 @@
+//! Window rendering: menu bar, editor with scroll bars, status bar, the modeless
+//! Find panel, menus/context menu popups and modal dialogs (drawn inside the
+//! window, as in the original).
+
+use gpui::{div, prelude::*, px, Context, Entity, MouseButton, Pixels, ScrollDelta, Window};
+use notepad_core::{EditorFont, FileEncoding, FileTypeFilter, FontFaceStyle};
+
+use crate::actions::*;
+use crate::app::{Choice, ComboKind, FileDialogState, MessageIcon, Modal, NotepadApp};
+use crate::editor::EditorElement;
+use crate::menus::{
+    build_context_menu, build_menus, mnemonic_of, plain_label, MenuDef, MenuItemDef,
+};
+use crate::text_input::{TextBox, TextBoxElement};
+use crate::theme::{Metrics, Theme};
+use crate::widgets;
+
+fn textbox_with_handlers(
+    input: Entity<TextBox>,
+    app_focus: gpui::FocusHandle,
+) -> gpui::Stateful<gpui::Div> {
+    let _ = app_focus;
+    div()
+        .id("tb")
+        .flex_1()
+        .on_mouse_down(MouseButton::Left, {
+            let e = input.clone();
+            move |ev, w, cx| {
+                e.update(cx, |s, cx| s.on_mouse_down(ev, w, cx));
+            }
+        })
+        .on_mouse_up(MouseButton::Left, {
+            let e = input.clone();
+            move |ev, w, cx| {
+                e.update(cx, |s, cx| s.on_mouse_up(ev, w, cx));
+            }
+        })
+        .on_mouse_move({
+            let e = input.clone();
+            move |ev, w, cx| {
+                e.update(cx, |s, cx| s.on_mouse_move(ev, w, cx));
+            }
+        })
+        .child(TextBoxElement { input })
+}
+
+pub(crate) fn field_pub(input: Entity<TextBox>, theme: Theme) -> gpui::Div {
+    // XP text field: sunken box with the single-line input inside.
+    div()
+        .flex_1()
+        .bg(theme.paper())
+        .border_1()
+        .border_color(theme.edit_border())
+        .px(px(2.0))
+        .h(Metrics::FIELD_HEIGHT)
+        .flex()
+        .items_center()
+        .child(
+            div()
+                .id(gpui::ElementId::Name(
+                    format!("field-{:?}", input.entity_id()).into(),
+                ))
+                .flex_1()
+                .on_mouse_down(MouseButton::Left, {
+                    let e = input.clone();
+                    move |ev, w, cx| {
+                        e.update(cx, |s, cx| s.on_mouse_down(ev, w, cx));
+                    }
+                })
+                .on_mouse_up(MouseButton::Left, {
+                    let e = input.clone();
+                    move |ev, w, cx| {
+                        e.update(cx, |s, cx| s.on_mouse_up(ev, w, cx));
+                    }
+                })
+                .on_mouse_move({
+                    let e = input.clone();
+                    move |ev, w, cx| {
+                        e.update(cx, |s, cx| s.on_mouse_move(ev, w, cx));
+                    }
+                })
+                .child(TextBoxElement { input }),
+        )
+}
+
+impl NotepadApp {
+    fn menu_popup(
+        &self,
+        menu: &MenuDef,
+        left: Pixels,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let mut popup = div()
+            .absolute()
+            .left(left)
+            .top(Metrics::MENU_BAR_HEIGHT)
+            .bg(theme.face())
+            .border_1()
+            .border_color(theme.menu_border())
+            .shadow_lg()
+            .py(px(2.0))
+            .flex()
+            .flex_col();
+        let mut visual_index = 0usize;
+        for item in &menu.items {
+            if item.separator {
+                popup = popup.child(widgets::separator(theme));
+                continue;
+            }
+            let highlighted = self.menu_highlight == Some(visual_index);
+            visual_index += 1;
+            popup = popup.child(self.menu_row(item.clone(), highlighted, false, theme, cx));
+        }
+        popup
+    }
+
+    fn menu_row(
+        &self,
+        item: MenuItemDef,
+        highlighted: bool,
+        context: bool,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let command = item.command;
+        let enabled = item.enabled;
+        let text_color = if !enabled {
+            theme.gray_text()
+        } else if highlighted {
+            theme.highlight_text()
+        } else {
+            theme.text()
+        };
+        div()
+            .id(gpui::ElementId::Name(
+                format!("mi-{}-{}", context as u8, plain_label(&item.label)).into(),
+            ))
+            .h(Metrics::MENU_ROW_HEIGHT)
+            .min_w(px(190.0))
+            .flex()
+            .flex_row()
+            .items_center()
+            .px(px(6.0))
+            .gap(px(4.0))
+            .bg(if highlighted && enabled {
+                theme.highlight()
+            } else {
+                theme.face()
+            })
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _e, window, cx| {
+                    if enabled {
+                        if let Some(cmd) = command {
+                            this.run_command(cmd, window, cx);
+                        }
+                    } else {
+                        window.play_system_bell();
+                    }
+                }),
+            )
+            .child(
+                div()
+                    .w(px(14.0))
+                    .text_size(px(11.0))
+                    .text_color(text_color)
+                    .child(if item.checkable && item.checked {
+                        "✓"
+                    } else {
+                        ""
+                    }),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .text_size(Metrics::UI_FONT_SIZE)
+                    .font_family(Metrics::UI_FONT)
+                    .text_color(text_color)
+                    .child(plain_label(&item.label)),
+            )
+            .child(
+                div()
+                    .text_size(Metrics::UI_FONT_SIZE)
+                    .font_family(Metrics::UI_FONT)
+                    .text_color(text_color)
+                    .child(item.shortcut.clone()),
+            )
+    }
+
+    fn context_popup(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
+        let position = self.context_menu.unwrap_or(gpui::point(px(8.0), px(40.0)));
+        let items = build_context_menu(self, cx);
+        let mut popup = div()
+            .absolute()
+            .left(position.x)
+            .top(position.y)
+            .bg(theme.face())
+            .border_1()
+            .border_color(theme.menu_border())
+            .shadow_lg()
+            .py(px(2.0))
+            .flex()
+            .flex_col();
+        let mut visual_index = 0usize;
+        for item in &items {
+            if item.separator {
+                popup = popup.child(widgets::separator(theme));
+                continue;
+            }
+            let highlighted = self.context_highlight == Some(visual_index);
+            visual_index += 1;
+            popup = popup.child(self.menu_row(item.clone(), highlighted, true, theme, cx));
+        }
+        popup
+    }
+
+    fn vscrollbar(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
+        let ed = self.editor.read(cx);
+        let total = ed.line_count().max(1);
+        let visible = ed.visible_lines_estimate().max(1);
+        let top = ed.top_line();
+        drop(ed);
+        let thumb_frac = (visible as f32 / total as f32).min(1.0);
+        let pos_frac = if total > visible {
+            top as f32 / (total - visible) as f32
+        } else {
+            0.0
+        };
+        div()
+            .w(Metrics::SCROLLBAR)
+            .h_full()
+            .bg(theme.scroll_track())
+            .border_l_1()
+            .border_color(theme.rule_dark())
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .id("vsb-up")
+                    .h(Metrics::SCROLLBAR)
+                    .bg(theme.scroll_button())
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(9.0))
+                    .text_color(theme.text())
+                    .cursor_pointer()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _e, _w, cx| {
+                            this.editor.update(cx, |ed, cx| ed.scroll_lines(-1, cx));
+                        }),
+                    )
+                    .child("▲"),
+            )
+            .child(
+                div()
+                    .id("vsb-track")
+                    .flex_1()
+                    .relative()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, e: &gpui::MouseDownEvent, window, cx| {
+                            let total_now = this.editor.read(cx).line_count().max(1);
+                            let visible_now = this.editor.read(cx).visible_lines_estimate().max(1);
+                            let bounds_h = window.bounds().size.height; // approximation; refined by drag
+                            let _ = bounds_h;
+                            this.drag_scrollbar = Some(crate::app::ScrollbarDrag {
+                                start_y: e.position.y,
+                                start_top: this.editor.read(cx).top_line(),
+                                track_height: px(300.0),
+                                total: total_now.saturating_sub(visible_now).max(1),
+                            });
+                            let _ = total_now;
+                            cx.notify();
+                        }),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(1.0))
+                            .right(px(1.0))
+                            .top(gpui::relative(pos_frac * (1.0 - thumb_frac)))
+                            .h(gpui::relative(thumb_frac.max(0.05)))
+                            .min_h(px(16.0))
+                            .bg(theme.scroll_button())
+                            .border_1()
+                            .border_color(theme.rule_dark()),
+                    ),
+            )
+            .child(
+                div()
+                    .id("vsb-down")
+                    .h(Metrics::SCROLLBAR)
+                    .bg(theme.scroll_button())
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(9.0))
+                    .text_color(theme.text())
+                    .cursor_pointer()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _e, _w, cx| {
+                            this.editor.update(cx, |ed, cx| ed.scroll_lines(1, cx));
+                        }),
+                    )
+                    .child("▼"),
+            )
+    }
+
+    fn hscrollbar(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
+        div()
+            .h(Metrics::SCROLLBAR)
+            .w_full()
+            .bg(theme.scroll_track())
+            .border_t_1()
+            .border_color(theme.rule_dark())
+            .flex()
+            .flex_row()
+            .child(
+                div()
+                    .id("hsb-left")
+                    .w(Metrics::SCROLLBAR)
+                    .bg(theme.scroll_button())
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(9.0))
+                    .text_color(theme.text())
+                    .cursor_pointer()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _e, _w, cx| {
+                            let cur = this.editor.read(cx).scroll_left();
+                            this.editor
+                                .update(cx, |ed, cx| ed.set_scroll_left(cur - px(40.0), cx));
+                        }),
+                    )
+                    .child("◀"),
+            )
+            .child(
+                div()
+                    .id("hsb-track")
+                    .flex_1()
+                    .relative()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, e: &gpui::MouseDownEvent, _w, cx| {
+                            let max = this.editor.read(cx).max_line_width();
+                            this.drag_hscrollbar = Some(crate::app::HScrollbarDrag {
+                                start_x: e.position.x,
+                                start_left: this.editor.read(cx).scroll_left(),
+                                track_width: px(400.0),
+                                max_left: max,
+                            });
+                            cx.notify();
+                        }),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .top(px(1.0))
+                            .bottom(px(1.0))
+                            .left(px(1.0))
+                            .w(px(60.0))
+                            .bg(theme.scroll_button())
+                            .border_1()
+                            .border_color(theme.rule_dark()),
+                    ),
+            )
+            .child(
+                div()
+                    .id("hsb-right")
+                    .w(Metrics::SCROLLBAR)
+                    .bg(theme.scroll_button())
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(9.0))
+                    .text_color(theme.text())
+                    .cursor_pointer()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _e, _w, cx| {
+                            let cur = this.editor.read(cx).scroll_left();
+                            this.editor
+                                .update(cx, |ed, cx| ed.set_scroll_left(cur + px(40.0), cx));
+                        }),
+                    )
+                    .child("▶"),
+            )
+    }
+}
+
+impl gpui::Render for NotepadApp {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = self.theme;
+        let menus = build_menus(self, cx);
+        let open_menu = self.open_menu;
+        let status_visible = self.status_bar_visible();
+        let word_wrap = self.settings.word_wrap;
+        let (caret_line, caret_col) = self.editor.read(cx).caret_line_col();
+        let editor_entity = self.editor.clone();
+
+        // Menu bar.
+        let mut menu_bar = div()
+            .h(Metrics::MENU_BAR_HEIGHT)
+            .bg(theme.face())
+            .flex()
+            .flex_row()
+            .items_center()
+            .px(px(2.0));
+        let mut menu_left = px(2.0);
+        let mut popup_left = px(2.0);
+        for (i, menu) in menus.iter().enumerate() {
+            let is_open = open_menu == Some(i);
+            let width = px(10.0 + plain_label(&menu.label).chars().count() as f32 * 6.5);
+            if is_open {
+                popup_left = menu_left;
+            }
+            let label = plain_label(&menu.label);
+            menu_bar = menu_bar.child(
+                div()
+                    .id(gpui::ElementId::Name(format!("menu-{i}").into()))
+                    .px(px(6.0))
+                    .py(px(2.0))
+                    .bg(if is_open {
+                        theme.highlight()
+                    } else {
+                        theme.face()
+                    })
+                    .text_size(Metrics::MENU_FONT_SIZE)
+                    .font_family(Metrics::UI_FONT)
+                    .text_color(if is_open {
+                        theme.highlight_text()
+                    } else {
+                        theme.text()
+                    })
+                    .cursor_pointer()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _e, _w, cx| {
+                            this.refresh_clipboard(cx);
+                            this.open_menu = if this.open_menu == Some(i) {
+                                None
+                            } else {
+                                Some(i)
+                            };
+                            this.menu_highlight = Some(0);
+                            cx.notify();
+                        }),
+                    )
+                    .on_mouse_move(cx.listener(move |this, _e, _w, cx| {
+                        if this.open_menu.is_some() && this.open_menu != Some(i) {
+                            this.open_menu = Some(i);
+                            this.menu_highlight = Some(0);
+                            cx.notify();
+                        }
+                    }))
+                    .child(label),
+            );
+            menu_left += width;
+        }
+
+        let editor_area = div()
+            .id("editor-area")
+            .flex_1()
+            .relative()
+            .bg(theme.paper())
+            .border_t_1()
+            .border_color(theme.edit_border())
+            .on_mouse_down(MouseButton::Left, {
+                let e = editor_entity.clone();
+                move |ev, w, cx| {
+                    e.update(cx, |s, cx| s.on_mouse_down(ev, w, cx));
+                }
+            })
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, e: &gpui::MouseDownEvent, _w, cx| {
+                    this.refresh_clipboard(cx);
+                    this.context_menu = Some(e.position);
+                    this.context_highlight = Some(0);
+                    this.open_menu = None;
+                    cx.notify();
+                }),
+            )
+            .on_mouse_up(MouseButton::Left, {
+                let e = editor_entity.clone();
+                move |ev, w, cx| {
+                    e.update(cx, |s, cx| s.on_mouse_up(ev, w, cx));
+                }
+            })
+            .on_mouse_move({
+                let e = editor_entity.clone();
+                move |ev, w, cx| {
+                    e.update(cx, |s, cx| s.on_mouse_move(ev, w, cx));
+                }
+            })
+            .on_scroll_wheel({
+                let e = editor_entity.clone();
+                move |ev, w, cx| {
+                    e.update(cx, |s, cx| s.on_scroll_wheel(ev, w, cx));
+                }
+            })
+            .child(EditorElement::new(editor_entity.clone()));
+
+        let mut column = div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .bg(theme.face())
+            .child(menu_bar)
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .flex_1()
+                    .child(editor_area)
+                    .child(self.vscrollbar(theme, cx)),
+            );
+        if !word_wrap {
+            column = column.child(self.hscrollbar(theme, cx));
+        }
+        if status_visible {
+            column = column.child(
+                div()
+                    .h(Metrics::STATUS_BAR_HEIGHT)
+                    .bg(theme.face())
+                    .border_t_1()
+                    .border_color(theme.rule_dark())
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .px(px(8.0))
+                    .child(widgets::label(
+                        format!("Ln {caret_line}, Col {caret_col}"),
+                        theme,
+                    )),
+            );
+        }
+
+        let mut root = div()
+            .track_focus(&self.focus_handle)
+            .size_full()
+            .relative()
+            .bg(theme.face())
+            .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, window, cx| {
+                if this.on_key_down(e, window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .on_mouse_move(cx.listener(|this, e: &gpui::MouseMoveEvent, _w, cx| {
+                if let Some(drag) = &this.drag_scrollbar {
+                    let dy = e.position.y - drag.start_y;
+                    let span = drag.total.max(1) as f32;
+                    let per = f32::from(dy) / f32::from(drag.track_height.max(px(1.0)));
+                    let target = (drag.start_top as f32 + per * span).max(0.0) as usize;
+                    this.editor
+                        .update(cx, |ed, cx| ed.scroll_to_line(target, cx));
+                }
+                if let Some(drag) = &this.drag_hscrollbar {
+                    let dx = e.position.x - drag.start_x;
+                    let frac = f32::from(dx) / f32::from(drag.track_width.max(px(1.0)));
+                    let target = drag.start_left + drag.max_left * frac;
+                    this.editor
+                        .update(cx, |ed, cx| ed.set_scroll_left(target, cx));
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _e, _w, cx| {
+                    if this.drag_scrollbar.take().is_some() || this.drag_hscrollbar.take().is_some()
+                    {
+                        cx.notify();
+                    }
+                }),
+            )
+            // File commands
+            .on_action(cx.listener(|this, _: &NewDocument, w, cx| {
+                if !this.modal_active() {
+                    this.new_document(w, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &OpenDocument, w, cx| {
+                if !this.modal_active() {
+                    this.open_document(w, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &SaveDocument, w, cx| {
+                if !this.modal_active() {
+                    this.save(false, w, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &PrintDocument, w, cx| {
+                if !this.modal_active() {
+                    this.print_document(w, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &ExitApp, w, cx| this.request_exit(w, cx)))
+            .on_action(cx.listener(|this, _: &FindCmd, w, cx| {
+                if !this.modal_active() {
+                    this.show_find(false, w, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &ReplaceCmd, w, cx| {
+                if !this.modal_active() {
+                    this.show_find(true, w, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &FindNextCmd, w, cx| {
+                if !this.modal_active() {
+                    this.repeat_find(w, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &GoToCmd, w, cx| {
+                if !this.modal_active() && !this.settings.word_wrap {
+                    this.show_go_to(w, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &TimeDateCmd, w, cx| {
+                if !this.modal_active() {
+                    this.insert_time_date(w, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &HelpCmd, w, cx| {
+                if !this.modal_active() {
+                    this.show_help(w, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &UndoEdit, w, cx| {
+                if !this.modal_active() {
+                    this.editor.update(cx, |ed, cx| ed.undo(w, cx))
+                }
+            }))
+            .on_action(cx.listener(|this, _: &ContextMenuKey, _w, cx| {
+                if !this.modal_active() {
+                    this.refresh_clipboard(cx);
+                    this.context_menu = Some(gpui::point(px(60.0), px(60.0)));
+                    this.context_highlight = Some(0);
+                    cx.notify();
+                }
+            }))
+            // Clipboard / selection (routed)
+            .on_action(cx.listener(|this, _: &CutSel, w, cx| this.act_cut(w, cx)))
+            .on_action(cx.listener(|this, _: &CopySel, w, cx| this.act_copy(w, cx)))
+            .on_action(cx.listener(|this, _: &PasteClip, w, cx| this.act_paste(w, cx)))
+            .on_action(cx.listener(|this, _: &SelectAllText, w, cx| this.act_select_all(w, cx)))
+            .on_action(cx.listener(|this, _: &DeleteSel, w, cx| this.act_delete(false, w, cx)))
+            // Movement / editing
+            .on_action(cx.listener(|this, _: &MoveLeft, w, cx| this.act_left(false, false, w, cx)))
+            .on_action(
+                cx.listener(|this, _: &MoveRight, w, cx| this.act_right(false, false, w, cx)),
+            )
+            .on_action(cx.listener(|this, _: &MoveUp, w, cx| this.act_up(false, w, cx)))
+            .on_action(cx.listener(|this, _: &MoveDown, w, cx| this.act_down(false, w, cx)))
+            .on_action(cx.listener(|this, _: &SelectLeft, w, cx| this.act_left(true, false, w, cx)))
+            .on_action(
+                cx.listener(|this, _: &SelectRight, w, cx| this.act_right(true, false, w, cx)),
+            )
+            .on_action(cx.listener(|this, _: &SelectUp, w, cx| this.act_up(true, w, cx)))
+            .on_action(cx.listener(|this, _: &SelectDown, w, cx| this.act_down(true, w, cx)))
+            .on_action(cx.listener(|this, _: &WordLeft, w, cx| this.act_left(false, true, w, cx)))
+            .on_action(cx.listener(|this, _: &WordRight, w, cx| this.act_right(false, true, w, cx)))
+            .on_action(
+                cx.listener(|this, _: &SelectWordLeft, w, cx| this.act_left(true, true, w, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &SelectWordRight, w, cx| this.act_right(true, true, w, cx)),
+            )
+            .on_action(cx.listener(|this, _: &HomeKey, w, cx| this.act_home(false, false, w, cx)))
+            .on_action(cx.listener(|this, _: &EndKey, w, cx| this.act_end(false, false, w, cx)))
+            .on_action(cx.listener(|this, _: &SelectHome, w, cx| this.act_home(true, false, w, cx)))
+            .on_action(cx.listener(|this, _: &SelectEnd, w, cx| this.act_end(true, false, w, cx)))
+            .on_action(cx.listener(|this, _: &DocHome, w, cx| this.act_home(false, true, w, cx)))
+            .on_action(cx.listener(|this, _: &DocEnd, w, cx| this.act_end(false, true, w, cx)))
+            .on_action(
+                cx.listener(|this, _: &SelectDocHome, w, cx| this.act_home(true, true, w, cx)),
+            )
+            .on_action(cx.listener(|this, _: &SelectDocEnd, w, cx| this.act_end(true, true, w, cx)))
+            .on_action(cx.listener(|this, _: &PageUpKey, w, cx| this.act_page_up(false, w, cx)))
+            .on_action(cx.listener(|this, _: &PageDownKey, w, cx| this.act_page_down(false, w, cx)))
+            .on_action(cx.listener(|this, _: &SelectPageUp, w, cx| this.act_page_up(true, w, cx)))
+            .on_action(
+                cx.listener(|this, _: &SelectPageDown, w, cx| this.act_page_down(true, w, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &BackspaceKey, w, cx| this.act_backspace(false, w, cx)),
+            )
+            .on_action(cx.listener(|this, _: &DeleteKey, w, cx| this.act_delete(false, w, cx)))
+            .on_action(
+                cx.listener(|this, _: &WordBackspace, w, cx| this.act_backspace(true, w, cx)),
+            )
+            .on_action(cx.listener(|this, _: &WordDelete, w, cx| this.act_delete(true, w, cx)))
+            .on_action(cx.listener(|this, _: &EnterKey, w, cx| this.act_enter(w, cx)))
+            .on_action(cx.listener(|this, _: &TabKey, w, cx| this.act_tab(w, cx)))
+            .on_action(cx.listener(|this, _: &EscapeKey, w, cx| this.act_escape(w, cx)))
+            .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, w, cx| {
+                this.on_files_dropped(paths.paths().to_vec(), w, cx);
+            }))
+            .child(column);
+
+        if let Some(open) = open_menu {
+            // Click-away layer under the popup.
+            root = root.child(div().id("menu-away").absolute().inset_0().on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _e, _w, cx| {
+                    this.open_menu = None;
+                    cx.notify();
+                }),
+            ));
+            if let Some(menu) = menus.get(open) {
+                root = root.child(self.menu_popup(menu, popup_left, theme, cx));
+            }
+        }
+        if self.context_menu.is_some() {
+            root = root.child(div().id("ctx-away").absolute().inset_0().on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _e, _w, cx| {
+                    this.context_menu = None;
+                    cx.notify();
+                }),
+            ));
+            root = root.child(self.context_popup(theme, cx));
+        }
+        if self.find.is_some() {
+            root = root.child(self.find_panel(theme, cx));
+        }
+        if self.modal.is_some() {
+            root = root.child(self.modal_layer(theme, window, cx));
+        }
+        root
+    }
+}
