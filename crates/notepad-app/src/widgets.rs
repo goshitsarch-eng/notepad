@@ -1,7 +1,7 @@
 //! Small reusable XP-style controls, styled only from `theme` tokens.
 //! These are the presentation components a future GoshUI migration replaces.
 
-use gpui::{div, prelude::*, px, Hsla, MouseButton, Role, StatefulInteractiveElement, Toggled};
+use gpui::{div, prelude::*, px, Hsla, Role, StatefulInteractiveElement, Toggled};
 
 use crate::theme::{Metrics, Theme};
 
@@ -174,17 +174,6 @@ pub fn combo_face(
         )
 }
 
-pub fn field_frame(theme: Theme) -> gpui::Div {
-    div()
-        .bg(theme.paper())
-        .border_1()
-        .border_color(theme.edit_border())
-        .px(px(2.0))
-        .h(theme.s(Metrics::FIELD_HEIGHT))
-        .flex()
-        .items_center()
-}
-
 pub fn list_row(text: String, selected: bool, theme: Theme) -> gpui::Div {
     div()
         .h(px(15.0))
@@ -207,9 +196,19 @@ pub fn list_row(text: String, selected: bool, theme: Theme) -> gpui::Div {
 }
 
 /// The frame of an in-window dialog: title bar + body on the face colour.
-pub fn dialog_frame(title: &str, width: f32, theme: Theme) -> gpui::Div {
+pub fn dialog_frame(title: &str, width: f32, theme: Theme) -> gpui::Stateful<gpui::Div> {
+    // Role/aria live on StatefulInteractiveElement in GPUI 0.3, so the
+    // frame needs an id; titles are unique among the modal dialogs.
     div()
+        .id(gpui::SharedString::from(format!("dialog:{title}")))
+        .role(Role::Dialog)
+        .aria_label(title.to_string())
         .w(theme.s(width))
+        // A fixed-width dialog must still fit the minimum window (and large
+        // uiScale values): never wider than the window, and let the modal
+        // layer scroll it vertically when it is taller than the window.
+        .max_w(gpui::relative(0.96))
+        .max_h(gpui::relative(0.96))
         .bg(theme.face())
         .border_1()
         .border_color(theme.menu_border())
@@ -257,5 +256,3 @@ pub fn icon_glyph(kind: &str, theme: Theme) -> gpui::Div {
         .font_weight(gpui::FontWeight::BOLD)
         .child(glyph.to_string())
 }
-
-pub const LEFT: MouseButton = MouseButton::Left;

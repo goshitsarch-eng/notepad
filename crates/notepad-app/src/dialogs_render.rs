@@ -2,7 +2,7 @@
 //! Dialogs are drawn inside the window, as in the original; all except
 //! Find/Replace are modal.
 
-use gpui::{div, prelude::*, px, Context, MouseButton, Window};
+use gpui::{div, prelude::*, px, Context, MouseButton, StatefulInteractiveElement, Window};
 use notepad_core::{EditorFont, FileEncoding, FileTypeFilter, FontFaceStyle};
 
 use crate::app::{Choice, ComboKind, MessageIcon, Modal, NotepadApp};
@@ -11,7 +11,9 @@ use crate::widgets;
 
 impl NotepadApp {
     pub(crate) fn find_panel(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
-        let panel = self.find.as_ref().expect("find panel checked by caller");
+        let Some(panel) = self.find.as_ref() else {
+            return div();
+        };
         let title = if panel.replace { "Replace" } else { "Find" };
         let mut body = div()
             .flex()
@@ -29,6 +31,7 @@ impl NotepadApp {
                         panel.find_box.clone(),
                         "Find what",
                         theme,
+                        cx,
                     )),
             );
         if panel.replace {
@@ -47,6 +50,7 @@ impl NotepadApp {
                         panel.replace_box.clone(),
                         "Replace with",
                         theme,
+                        cx,
                     )),
             );
         }
@@ -172,55 +176,65 @@ impl NotepadApp {
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let content = match &self.modal {
-            Some(Modal::Message(state)) => self.message_dialog(
-                state.title.clone(),
-                state.text.clone(),
-                state.icon,
-                state.choices.clone(),
-                theme,
-                cx,
-            ),
-            Some(Modal::FileDialog(_)) => self.file_dialog(theme, cx),
+            Some(Modal::Message(state)) => self
+                .message_dialog(
+                    state.title.clone(),
+                    state.text.clone(),
+                    state.icon,
+                    state.choices.clone(),
+                    theme,
+                    cx,
+                )
+                .into_any_element(),
+            Some(Modal::FileDialog(_)) => self.file_dialog(theme, cx).into_any_element(),
             Some(Modal::GoTo { box_ }) => {
                 let input = box_.clone();
-                widgets::dialog_frame("Go To Line", 230.0, theme).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(6.0))
-                        .p(theme.s(Metrics::DIALOG_PADDING))
-                        .child(widgets::label("Line Number:", theme))
-                        .child(crate::render::field_pub(input, "Line number", theme))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_row()
-                                .gap(px(6.0))
-                                .mt(px(8.0))
-                                .child(
-                                    widgets::button("goto-ok", "Go To", theme, true, true)
-                                        .on_mouse_down(
-                                            MouseButton::Left,
-                                            cx.listener(|this, _e, w, cx| {
-                                                this.dialog_default(w, cx)
-                                            }),
-                                        ),
-                                )
-                                .child(
-                                    widgets::button("goto-cancel", "Cancel", theme, false, true)
+                widgets::dialog_frame("Go To Line", 230.0, theme)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(6.0))
+                            .p(theme.s(Metrics::DIALOG_PADDING))
+                            .child(widgets::label("Line Number:", theme))
+                            .child(crate::render::field_pub(input, "Line number", theme, cx))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_row()
+                                    .gap(px(6.0))
+                                    .mt(px(8.0))
+                                    .child(
+                                        widgets::button("goto-ok", "Go To", theme, true, true)
+                                            .on_mouse_down(
+                                                MouseButton::Left,
+                                                cx.listener(|this, _e, w, cx| {
+                                                    this.dialog_default(w, cx)
+                                                }),
+                                            ),
+                                    )
+                                    .child(
+                                        widgets::button(
+                                            "goto-cancel",
+                                            "Cancel",
+                                            theme,
+                                            false,
+                                            true,
+                                        )
                                         .on_mouse_down(
                                             MouseButton::Left,
                                             cx.listener(|this, _e, w, cx| this.close_modal(w, cx)),
                                         ),
-                                ),
-                        ),
-                )
+                                    ),
+                            ),
+                    )
+                    .into_any_element()
             }
-            Some(Modal::Font(_)) => self.font_dialog(theme, cx),
-            Some(Modal::PageSetup(_)) => self.page_setup_dialog(theme, cx),
-            Some(Modal::About) => self.about_dialog(theme, cx),
-            Some(Modal::Help { scroll }) => self.help_dialog(*scroll, theme, cx),
-            None => div(),
+            Some(Modal::Font(_)) => self.font_dialog(theme, cx).into_any_element(),
+            Some(Modal::PageSetup(_)) => self.page_setup_dialog(theme, cx).into_any_element(),
+            Some(Modal::About) => self.about_dialog(theme, cx).into_any_element(),
+            Some(Modal::Help { scroll }) => self.help_dialog(*scroll, theme, cx).into_any_element(),
+            None => div().into_any_element(),
         };
         div()
             .absolute()
@@ -229,7 +243,16 @@ impl NotepadApp {
             .flex()
             .items_center()
             .justify_center()
-            .child(content)
+            // At the minimum window size (or a large uiScale) a dialog can
+            // be taller than the window; scrolling keeps every button
+            // reachable instead of clipped off-screen.
+            .child(
+                div()
+                    .id("modal-scroll")
+                    .max_h_full()
+                    .overflow_y_scroll()
+                    .child(content),
+            )
     }
 
     fn message_dialog(
@@ -240,7 +263,7 @@ impl NotepadApp {
         choices: Vec<Choice>,
         theme: Theme,
         cx: &mut Context<Self>,
-    ) -> gpui::Div {
+    ) -> gpui::Stateful<gpui::Div> {
         let glyph = match icon {
             MessageIcon::Information => "info",
             MessageIcon::Warning => "warning",
@@ -286,9 +309,9 @@ impl NotepadApp {
         )
     }
 
-    fn file_dialog(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
+    fn file_dialog(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let Some(Modal::FileDialog(dialog)) = &self.modal else {
-            return div();
+            return div().id("empty-file-dialog");
         };
         let is_save = dialog.save;
         let title = if is_save { "Save As" } else { "Open" };
@@ -314,7 +337,7 @@ impl NotepadApp {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .on_scroll_wheel(cx.listener(|this, e: &gpui::ScrollWheelEvent, _w, cx| {
+            .on_scroll(cx.listener(|this, e: &gpui::ScrollEvent, _w, cx| {
                 if let Some(Modal::FileDialog(d)) = &mut this.modal {
                     let dy = e.delta.pixel_delta(px(15.0)).y;
                     let delta = (-f32::from(dy) / 15.0) as isize;
@@ -345,7 +368,7 @@ impl NotepadApp {
             let size = if entry.is_directory {
                 String::new()
             } else {
-                format!("{} KB", (entry.size + 1023) / 1024)
+                format!("{} KB", entry.size.div_ceil(1024))
             };
             list = list.child(
                 div()
@@ -389,8 +412,12 @@ impl NotepadApp {
                             if let Some(dir) = enter_dir {
                                 if let Some(Modal::FileDialog(d)) = &mut this.modal {
                                     d.directory = dir;
+                                    d.entries = Vec::new();
+                                    d.error = None;
+                                    d.selected = None;
+                                    d.list_scroll = 0;
                                 }
-                                this.refresh_current_file_list();
+                                this.refresh_file_list_async(w, cx);
                             } else if e.click_count >= 2 {
                                 this.file_dialog_confirm(w, cx);
                                 return;
@@ -434,7 +461,7 @@ impl NotepadApp {
                                 .w(px(50.0))
                                 .on_mouse_down(
                                     MouseButton::Left,
-                                    cx.listener(|this, _e, _w, cx| {
+                                    cx.listener(|this, _e, w, cx| {
                                         if let Some(Modal::FileDialog(d)) = &mut this.modal {
                                             if let Some(parent) =
                                                 d.directory.parent().map(|p| p.to_path_buf())
@@ -442,7 +469,7 @@ impl NotepadApp {
                                                 d.directory = parent;
                                             }
                                         }
-                                        this.refresh_current_file_list();
+                                        this.refresh_file_list_async(w, cx);
                                         cx.notify();
                                     }),
                                 ),
@@ -460,6 +487,7 @@ impl NotepadApp {
                             dialog.name_box.clone(),
                             "File name",
                             theme,
+                            cx,
                         )),
                 )
                 .child(
@@ -580,7 +608,7 @@ impl NotepadApp {
                         .cursor_pointer()
                         .on_mouse_down(
                             MouseButton::Left,
-                            cx.listener(move |this, _e, _w, cx| {
+                            cx.listener(move |this, _e, w, cx| {
                                 this.combo = None;
                                 let mut refresh = false;
                                 if let Some(Modal::FileDialog(d)) = &mut this.modal {
@@ -595,7 +623,7 @@ impl NotepadApp {
                                     }
                                 }
                                 if refresh {
-                                    this.refresh_current_file_list();
+                                    this.refresh_file_list_async(w, cx);
                                 }
                                 cx.notify();
                             }),
@@ -613,9 +641,9 @@ impl NotepadApp {
         frame
     }
 
-    fn font_dialog(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
+    fn font_dialog(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let Some(Modal::Font(state)) = &self.modal else {
-            return div();
+            return div().id("empty-font-dialog");
         };
         let mut families = div()
             .h(px(150.0))
@@ -706,12 +734,16 @@ impl NotepadApp {
             );
         }
         let sample_family = state.family.clone();
+        // "NaN" parses successfully as a float; feeding it (or an infinity)
+        // to px() would poison layout, so only finite sizes reach the sample.
         let sample_size = state
             .size_box
             .read(cx)
             .text()
             .trim()
             .parse::<f32>()
+            .ok()
+            .filter(|size| size.is_finite())
             .unwrap_or(10.0);
         let mut body = div()
             .flex()
@@ -752,6 +784,7 @@ impl NotepadApp {
                                 state.size_box.clone(),
                                 "Font size",
                                 theme,
+                                cx,
                             ))
                             .child(sizes),
                     ),
@@ -807,10 +840,11 @@ impl NotepadApp {
         widgets::dialog_frame("Font", 500.0, theme).child(body)
     }
 
-    fn page_setup_dialog(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
+    fn page_setup_dialog(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let Some(Modal::PageSetup(state)) = &self.modal else {
-            return div();
+            return div().id("empty-page-setup-dialog");
         };
+        let app_cx: &gpui::App = cx;
         let row = |label: &str, input: gpui::Entity<crate::text_input::TextBox>, theme: Theme| {
             div()
                 .flex()
@@ -826,6 +860,7 @@ impl NotepadApp {
                     input,
                     label.trim_end_matches(':'),
                     theme,
+                    app_cx,
                 ))
         };
         let margin =
@@ -844,6 +879,7 @@ impl NotepadApp {
                         input,
                         label.trim_end_matches(':'),
                         theme,
+                        app_cx,
                     )))
             };
         let mut body = div()
@@ -895,7 +931,7 @@ impl NotepadApp {
         widgets::dialog_frame("Page Setup", 380.0, theme).child(body)
     }
 
-    fn about_dialog(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
+    fn about_dialog(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         widgets::dialog_frame("About Notepad", 330.0, theme).child(
             div()
                 .flex()
@@ -929,7 +965,12 @@ impl NotepadApp {
         )
     }
 
-    fn help_dialog(&self, scroll: usize, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
+    fn help_dialog(
+        &self,
+        scroll: usize,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
         const SHORTCUTS: &[(&str, &str)] = &[
             ("Ctrl+N", "New document"),
             ("Ctrl+O", "Open a file"),
@@ -966,7 +1007,7 @@ impl NotepadApp {
             .flex_col()
             .h(px(15.0) * visible as f32)
             .overflow_hidden()
-            .on_scroll_wheel(cx.listener(|this, e: &gpui::ScrollWheelEvent, _w, cx| {
+            .on_scroll(cx.listener(|this, e: &gpui::ScrollEvent, _w, cx| {
                 if let Some(Modal::Help { scroll }) = &mut this.modal {
                     let dy = e.delta.pixel_delta(px(15.0)).y;
                     let delta = (-f32::from(dy) / 15.0) as isize;

@@ -58,6 +58,7 @@ actions!(
         WordDelete,
         EnterKey,
         TabKey,
+        TabBackKey,
         EscapeKey,
         ContextMenuKey,
         WindowMenuKey,

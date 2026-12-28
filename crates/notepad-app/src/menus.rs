@@ -110,7 +110,6 @@ pub fn build_menus(app: &NotepadApp, cx: &Context<NotepadApp>) -> Vec<MenuDef> {
     let can_undo = ed.can_undo();
     let has_selection = ed.has_selection();
     let has_text = ed.has_text();
-    drop(ed);
     let wrap = app.settings.word_wrap;
     vec![
         MenuDef {
@@ -190,7 +189,6 @@ pub fn build_menus(app: &NotepadApp, cx: &Context<NotepadApp>) -> Vec<MenuDef> {
 pub fn build_context_menu(app: &NotepadApp, cx: &Context<NotepadApp>) -> Vec<MenuItemDef> {
     let ed = app.editor.read(cx);
     let (can_undo, has_selection, has_text) = (ed.can_undo(), ed.has_selection(), ed.has_text());
-    drop(ed);
     vec![
         item("&Undo", "", can_undo, Command::Undo),
         separator(),

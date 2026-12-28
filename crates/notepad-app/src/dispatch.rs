@@ -83,6 +83,11 @@ impl NotepadApp {
         self.modal.is_some()
     }
 
+    /// True while a menu-bar or context menu is open and owns the keyboard.
+    pub fn menu_open(&self) -> bool {
+        self.open_menu.is_some() || self.context_menu.is_some()
+    }
+
     // ---- editing actions (routed by focus) ----
 
     pub fn act_left(
@@ -92,6 +97,12 @@ impl NotepadApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Bound keys reach these actions before `on_key_down` ever runs
+        // (GPUI stops propagation), so menu navigation must happen here.
+        if self.menu_open() {
+            self.menu_key("left", window, cx);
+            return;
+        }
         if let Some(b) = self.focused_textbox(window, cx) {
             b.update(cx, |b, cx| b.left(select, window, cx));
         } else if self.editor_focused(window, cx) {
@@ -106,6 +117,10 @@ impl NotepadApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.menu_open() {
+            self.menu_key("right", window, cx);
+            return;
+        }
         if let Some(b) = self.focused_textbox(window, cx) {
             b.update(cx, |b, cx| b.right(select, window, cx));
         } else if self.editor_focused(window, cx) {
@@ -114,12 +129,20 @@ impl NotepadApp {
         }
     }
     pub fn act_up(&mut self, select: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.menu_open() {
+            self.menu_key("up", window, cx);
+            return;
+        }
         if self.editor_focused(window, cx) && self.focused_textbox(window, cx).is_none() {
             self.editor
                 .update(cx, |ed, cx| ed.move_up(select, window, cx));
         }
     }
     pub fn act_down(&mut self, select: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.menu_open() {
+            self.menu_key("down", window, cx);
+            return;
+        }
         if self.editor_focused(window, cx) && self.focused_textbox(window, cx).is_none() {
             self.editor
                 .update(cx, |ed, cx| ed.move_down(select, window, cx));
@@ -132,6 +155,9 @@ impl NotepadApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.menu_open() {
+            return;
+        }
         if let Some(b) = self.focused_textbox(window, cx) {
             b.update(cx, |b, cx| b.home(select, window, cx));
         } else if self.editor_focused(window, cx) {
@@ -146,6 +172,9 @@ impl NotepadApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.menu_open() {
+            return;
+        }
         if let Some(b) = self.focused_textbox(window, cx) {
             b.update(cx, |b, cx| b.end(select, window, cx));
         } else if self.editor_focused(window, cx) {
@@ -154,18 +183,21 @@ impl NotepadApp {
         }
     }
     pub fn act_page_up(&mut self, select: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if self.editor_focused(window, cx) {
+        if !self.menu_open() && self.editor_focused(window, cx) {
             self.editor
                 .update(cx, |ed, cx| ed.page_up(select, window, cx));
         }
     }
     pub fn act_page_down(&mut self, select: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if self.editor_focused(window, cx) {
+        if !self.menu_open() && self.editor_focused(window, cx) {
             self.editor
                 .update(cx, |ed, cx| ed.page_down(select, window, cx));
         }
     }
     pub fn act_backspace(&mut self, word: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.menu_open() {
+            return;
+        }
         if let Some(b) = self.focused_textbox(window, cx) {
             b.update(cx, |b, cx| b.backspace(window, cx));
         } else if self.editor_focused(window, cx) {
@@ -174,6 +206,9 @@ impl NotepadApp {
         }
     }
     pub fn act_delete(&mut self, word: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.menu_open() {
+            return;
+        }
         if let Some(b) = self.focused_textbox(window, cx) {
             b.update(cx, |b, cx| b.delete(window, cx));
         } else if self.editor_focused(window, cx) {
@@ -181,36 +216,48 @@ impl NotepadApp {
                 .update(cx, |ed, cx| ed.delete_forward(word, window, cx));
         }
     }
+    // Clipboard/selection actions act on the focused text box, else on the
+    // editor *only while it has focus*: behind a message modal focus sits
+    // on the app handle, and these used to mutate the document anyway.
     pub fn act_select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(b) = self.focused_textbox(window, cx) {
             b.update(cx, |b, cx| b.select_all(window, cx));
-        } else {
+        } else if self.editor_focused(window, cx) {
             self.editor.update(cx, |ed, cx| ed.select_all(window, cx));
         }
     }
     pub fn act_cut(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(b) = self.focused_textbox(window, cx) {
             b.update(cx, |b, cx| b.cut(window, cx));
-        } else {
+        } else if self.editor_focused(window, cx) {
             self.editor.update(cx, |ed, cx| ed.cut(window, cx));
         }
     }
     pub fn act_copy(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(b) = self.focused_textbox(window, cx) {
             b.update(cx, |b, cx| b.copy(cx));
-        } else {
+        } else if self.editor_focused(window, cx) {
             self.editor.update(cx, |ed, cx| ed.copy(cx));
         }
     }
     pub fn act_paste(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(b) = self.focused_textbox(window, cx) {
             b.update(cx, |b, cx| b.paste(window, cx));
-        } else {
+        } else if self.editor_focused(window, cx) {
             self.editor.update(cx, |ed, cx| ed.paste(window, cx));
         }
     }
+    pub fn act_undo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Text boxes have no undo history; Ctrl+Z there must not reach
+        // through to the document behind the Find panel.
+        if self.focused_textbox(window, cx).is_none() && self.editor_focused(window, cx) {
+            self.editor.update(cx, |ed, cx| ed.undo(window, cx));
+        }
+    }
     pub fn act_enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.modal_active() {
+        if self.menu_open() {
+            self.menu_key("enter", window, cx);
+        } else if self.modal_active() {
             self.dialog_default(window, cx);
         } else if self.find.is_some() && self.focused_textbox(window, cx).is_some() {
             let options = self.find_options_pub(cx);
@@ -221,15 +268,23 @@ impl NotepadApp {
         }
     }
     pub fn act_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.act_tab_dir(true, window, cx);
+    }
+
+    pub fn act_tab_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.act_tab_dir(false, window, cx);
+    }
+
+    fn act_tab_dir(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.modal_active() || self.find.is_some() {
-            self.cycle_dialog_focus(window, cx);
-        } else if self.editor_focused(window, cx) {
+            self.cycle_dialog_focus(forward, window, cx);
+        } else if !self.menu_open() && self.editor_focused(window, cx) {
             self.editor
                 .update(cx, |ed, cx| ed.replace_selection("\t", window, cx));
         }
     }
 
-    fn cycle_dialog_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn cycle_dialog_focus(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
         let mut handles: Vec<gpui::FocusHandle> = Vec::new();
         if let Some(panel) = &self.find {
             handles.push(panel.find_box.read(cx).focus_handle.clone());
@@ -254,11 +309,8 @@ impl NotepadApp {
         if handles.is_empty() {
             return;
         }
-        let current = handles
-            .iter()
-            .position(|h| h.is_focused(window))
-            .unwrap_or(0);
-        let next = handles[(current + 1) % handles.len()].clone();
+        let current = handles.iter().position(|h| h.is_focused(window));
+        let next = handles[next_focus_index(current, handles.len(), forward)].clone();
         window.focus(&next, cx);
     }
 
@@ -335,15 +387,14 @@ impl NotepadApp {
         };
         let text = box_.read(cx).text();
         // Empty input does nothing and very long numbers go past the end,
-        // as in the original dialog.
-        let trimmed = text.trim();
-        if trimmed.is_empty() {
+        // as in the original dialog; anything else unparseable bells and
+        // keeps the dialog instead of silently jumping to line 1.
+        if text.trim().is_empty() {
             return;
         }
-        let line = if trimmed.len() > 15 {
-            usize::MAX
-        } else {
-            trimmed.parse::<usize>().unwrap_or(0)
+        let Some(line) = parse_go_to(&text) else {
+            window.play_system_bell();
+            return;
         };
         let _ = self.modal.take();
         self.editor
@@ -500,6 +551,19 @@ impl NotepadApp {
                 }
             }
         }
+        // Bound keys (arrows, Enter) never arrive here — the action layer
+        // consumes them first — but unbound ones (Space) still can.
+        if self.menu_open() {
+            return self.menu_key(key, window, cx);
+        }
+        false
+    }
+
+    /// Arrow/Enter/Escape handling for whichever menu is open. Shared by
+    /// `on_key_down` (unbound keys) and the `act_*` actions (bound keys,
+    /// which GPUI dispatches before key listeners and stops there).
+    /// Returns true when the key was consumed.
+    pub fn menu_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if let Some(open) = self.open_menu {
             let menus = build_menus(self, cx);
             let count = menus
@@ -512,30 +576,22 @@ impl NotepadApp {
                     cx.notify();
                     return true;
                 }
-                "left" => {
-                    self.open_menu = Some((open + menus.len() - 1) % menus.len());
+                "left" | "right" => {
+                    if menus.is_empty() {
+                        return true;
+                    }
+                    let delta: isize = if key == "left" { -1 } else { 1 };
+                    self.open_menu = Some(step_index(open, menus.len(), delta));
                     self.menu_highlight = Some(0);
                     cx.notify();
                     return true;
                 }
-                "right" => {
-                    self.open_menu = Some((open + 1) % menus.len());
-                    self.menu_highlight = Some(0);
-                    cx.notify();
-                    return true;
-                }
-                "down" => {
-                    let cur = self.menu_highlight.unwrap_or(0);
-                    self.menu_highlight = Some(if count == 0 { 0 } else { (cur + 1) % count });
-                    cx.notify();
-                    return true;
-                }
-                "up" => {
-                    let cur = self.menu_highlight.unwrap_or(0);
+                "down" | "up" => {
+                    let delta: isize = if key == "down" { 1 } else { -1 };
                     self.menu_highlight = Some(if count == 0 {
                         0
                     } else {
-                        (cur + count - 1) % count
+                        step_index(self.menu_highlight.unwrap_or(0), count, delta)
                     });
                     cx.notify();
                     return true;
@@ -554,9 +610,114 @@ impl NotepadApp {
                     }
                     return true;
                 }
-                _ => {}
+                _ => return false,
+            }
+        }
+        if self.context_menu.is_some() {
+            let items = build_context_menu(self, cx);
+            let count = items.iter().filter(|i| !i.separator).count();
+            match key {
+                "escape" => {
+                    self.context_menu = None;
+                    cx.notify();
+                    return true;
+                }
+                "down" | "up" => {
+                    let delta: isize = if key == "down" { 1 } else { -1 };
+                    self.context_highlight = Some(if count == 0 {
+                        0
+                    } else {
+                        step_index(self.context_highlight.unwrap_or(0), count, delta)
+                    });
+                    cx.notify();
+                    return true;
+                }
+                "enter" | "space" => {
+                    let idx = self.context_highlight.unwrap_or(0);
+                    if let Some(def) = items.iter().filter(|i| !i.separator).nth(idx) {
+                        if def.enabled {
+                            if let Some(cmd) = def.command {
+                                self.run_command(cmd, window, cx);
+                                return true;
+                            }
+                        }
+                    }
+                    return true;
+                }
+                _ => return false,
             }
         }
         false
+    }
+}
+
+/// Wrapping step within `count` entries (menu highlight / menu bar index).
+fn step_index(current: usize, count: usize, delta: isize) -> usize {
+    if count == 0 {
+        return 0;
+    }
+    (current as isize + delta).rem_euclid(count as isize) as usize
+}
+
+/// Next dialog field for Tab / Shift+Tab: from no focus, Tab lands on the
+/// first field and Shift+Tab on the last (the old code started at the second).
+fn next_focus_index(current: Option<usize>, len: usize, forward: bool) -> usize {
+    match (current, forward) {
+        (Some(i), true) => (i + 1) % len,
+        (Some(i), false) => (i + len - 1) % len,
+        (None, true) => 0,
+        (None, false) => len - 1,
+    }
+}
+
+/// Parses the Go To line number. Empty or non-numeric input is `None` (the
+/// dialog stays open and bells); very long numbers go past the end.
+fn parse_go_to(text: &str) -> Option<usize> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.len() > 15 {
+        // Only all-digit strings that long mean "past the end"; anything
+        // else is invalid input, not a huge line number.
+        return trimmed
+            .chars()
+            .all(|c| c.is_ascii_digit())
+            .then_some(usize::MAX);
+    }
+    trimmed.parse::<usize>().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn menu_steps_wrap_both_ways() {
+        assert_eq!(step_index(0, 3, 1), 1);
+        assert_eq!(step_index(2, 3, 1), 0);
+        assert_eq!(step_index(0, 3, -1), 2);
+        assert_eq!(step_index(0, 0, 1), 0);
+    }
+
+    #[test]
+    fn tab_cycle_starts_at_the_first_field() {
+        // FIND-027: with nothing focused the old cycle picked field two.
+        assert_eq!(next_focus_index(None, 3, true), 0);
+        assert_eq!(next_focus_index(None, 3, false), 2);
+        assert_eq!(next_focus_index(Some(0), 3, true), 1);
+        assert_eq!(next_focus_index(Some(0), 3, false), 2);
+        assert_eq!(next_focus_index(Some(2), 3, true), 0);
+    }
+
+    #[test]
+    fn go_to_input_parsing() {
+        // FIND-027: invalid input used to jump silently to line 1.
+        assert_eq!(parse_go_to(" 12 "), Some(12));
+        assert_eq!(parse_go_to(""), None);
+        assert_eq!(parse_go_to("abc"), None);
+        assert_eq!(parse_go_to("1x"), None);
+        assert_eq!(parse_go_to("9999999999999999"), Some(usize::MAX));
+        assert_eq!(parse_go_to("999999999999999x"), None);
     }
 }

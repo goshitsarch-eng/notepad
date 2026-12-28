@@ -3,14 +3,12 @@ name = "notepad-app"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+rust-version.workspace = true
 description = "XP Notepad — Rust + GPUI desktop application"
 
 [dependencies]
 notepad-core = { path = "../notepad-core" }
 notepad-storage = { path = "../notepad-storage" }
-serde = { workspace = true }
-serde_json = { workspace = true }
-anyhow = { workspace = true }
 unicode-segmentation = { workspace = true }
 gpui = { workspace = true }
 gpui_platform = { workspace = true }

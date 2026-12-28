@@ -3,51 +3,24 @@
 //! window, as in the original).
 
 use gpui::{
-    div, prelude::*, px, Context, Entity, MouseButton, Pixels, Role, ScrollDelta,
-    StatefulInteractiveElement, Toggled, Window,
+    div, prelude::*, px, Context, Entity, MouseButton, Pixels, Role, StatefulInteractiveElement,
+    Toggled, Window,
 };
-use notepad_core::{EditorFont, FileEncoding, FileTypeFilter, FontFaceStyle};
 
 use crate::actions::*;
-use crate::app::{Choice, ComboKind, FileDialogState, MessageIcon, Modal, NotepadApp};
-use crate::editor::EditorElement;
-use crate::menus::{
-    build_context_menu, build_menus, mnemonic_of, plain_label, MenuDef, MenuItemDef,
-};
+use crate::app::NotepadApp;
+use crate::menus::{build_context_menu, build_menus, plain_label, MenuDef, MenuItemDef};
 use crate::text_input::{TextBox, TextBoxElement};
 use crate::theme::{Metrics, Theme};
 use crate::widgets;
 
-fn textbox_with_handlers(
+pub(crate) fn field_pub(
     input: Entity<TextBox>,
-    app_focus: gpui::FocusHandle,
-) -> gpui::Stateful<gpui::Div> {
-    let _ = app_focus;
-    div()
-        .id("tb")
-        .flex_1()
-        .on_mouse_down(MouseButton::Left, {
-            let e = input.clone();
-            move |ev, w, cx| {
-                e.update(cx, |s, cx| s.on_mouse_down(ev, w, cx));
-            }
-        })
-        .on_mouse_up(MouseButton::Left, {
-            let e = input.clone();
-            move |ev, w, cx| {
-                e.update(cx, |s, cx| s.on_mouse_up(ev, w, cx));
-            }
-        })
-        .on_mouse_move({
-            let e = input.clone();
-            move |ev, w, cx| {
-                e.update(cx, |s, cx| s.on_mouse_move(ev, w, cx));
-            }
-        })
-        .child(TextBoxElement { input })
-}
-
-pub(crate) fn field_pub(input: Entity<TextBox>, label: &str, theme: Theme) -> gpui::Div {
+    label: &str,
+    theme: Theme,
+    cx: &gpui::App,
+) -> gpui::Div {
+    let focus = input.read(cx).focus_handle.clone();
     // XP text field: sunken box with the single-line input inside.
     div()
         .flex_1()
@@ -58,6 +31,7 @@ pub(crate) fn field_pub(input: Entity<TextBox>, label: &str, theme: Theme) -> gp
         .h(theme.s(Metrics::FIELD_HEIGHT))
         .flex()
         .items_center()
+        .overflow_hidden()
         .child(
             div()
                 .id(gpui::ElementId::Name(
@@ -65,6 +39,7 @@ pub(crate) fn field_pub(input: Entity<TextBox>, label: &str, theme: Theme) -> gp
                 ))
                 .role(gpui::Role::TextInput)
                 .aria_label(label.to_string())
+                .track_focus(&focus)
                 .flex_1()
                 .on_mouse_down(MouseButton::Left, {
                     let e = input.clone();
@@ -73,6 +48,12 @@ pub(crate) fn field_pub(input: Entity<TextBox>, label: &str, theme: Theme) -> gp
                     }
                 })
                 .on_mouse_up(MouseButton::Left, {
+                    let e = input.clone();
+                    move |ev, w, cx| {
+                        e.update(cx, |s, cx| s.on_mouse_up(ev, w, cx));
+                    }
+                })
+                .on_mouse_up_out(MouseButton::Left, {
                     let e = input.clone();
                     move |ev, w, cx| {
                         e.update(cx, |s, cx| s.on_mouse_up(ev, w, cx));
@@ -206,9 +187,28 @@ impl NotepadApp {
             )
     }
 
-    fn context_popup(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
-        let position = self.context_menu.unwrap_or(gpui::point(px(8.0), px(40.0)));
+    fn context_popup(
+        &self,
+        theme: Theme,
+        viewport: gpui::Size<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
         let items = build_context_menu(self, cx);
+        // Keep the whole menu inside the window when it opens near an edge:
+        // rows are at least 190px wide plus padding, and the height is the
+        // row/separator heights summed.
+        let height = items.iter().fold(px(4.0), |h, item| {
+            h + if item.separator {
+                px(7.0)
+            } else {
+                theme.s(Metrics::MENU_ROW_HEIGHT)
+            }
+        });
+        let raw = self.context_menu.unwrap_or(gpui::point(px(8.0), px(40.0)));
+        let position = gpui::point(
+            raw.x.min((viewport.width - px(210.0)).max(px(0.0))),
+            raw.y.min((viewport.height - height).max(px(0.0))),
+        );
         let mut popup = div()
             .absolute()
             .left(position.x)
@@ -238,7 +238,6 @@ impl NotepadApp {
         let total = ed.line_count().max(1);
         let visible = ed.visible_lines_estimate().max(1);
         let top = ed.top_line();
-        drop(ed);
         let thumb_frac = (visible as f32 / total as f32).min(1.0);
         let pos_frac = if total > visible {
             top as f32 / (total - visible) as f32
@@ -279,18 +278,25 @@ impl NotepadApp {
                     .relative()
                     .on_mouse_down(
                         MouseButton::Left,
-                        cx.listener(move |this, e: &gpui::MouseDownEvent, window, cx| {
+                        cx.listener(move |this, e: &gpui::MouseDownEvent, _window, cx| {
                             let total_now = this.editor.read(cx).line_count().max(1);
                             let visible_now = this.editor.read(cx).visible_lines_estimate().max(1);
-                            let bounds_h = window.bounds().size.height; // approximation; refined by drag
-                            let _ = bounds_h;
+                            // The track is the editor's height less its two
+                            // arrow buttons; before the first frame there is
+                            // no measurement yet, so fall back to the window.
+                            let track_height = this
+                                .editor
+                                .read(cx)
+                                .viewport_size()
+                                .map(|(_, h)| h - theme.s(Metrics::SCROLLBAR) * 2.0)
+                                .filter(|h| *h > px(0.0))
+                                .unwrap_or(px(300.0));
                             this.drag_scrollbar = Some(crate::app::ScrollbarDrag {
                                 start_y: e.position.y,
                                 start_top: this.editor.read(cx).top_line(),
-                                track_height: px(300.0),
+                                track_height,
                                 total: total_now.saturating_sub(visible_now).max(1),
                             });
-                            let _ = total_now;
                             cx.notify();
                         }),
                     )
@@ -329,6 +335,15 @@ impl NotepadApp {
     }
 
     fn hscrollbar(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
+        let (thumb_frac, pos_frac) = {
+            let ed = self.editor.read(cx);
+            let view = ed.viewport_size().map(|(w, _)| f32::from(w)).unwrap_or(0.0);
+            thumb_fractions(
+                view,
+                f32::from(ed.max_line_width()),
+                f32::from(ed.scroll_left()),
+            )
+        };
         div()
             .h(theme.s(Metrics::SCROLLBAR))
             .w_full()
@@ -365,13 +380,20 @@ impl NotepadApp {
                     .relative()
                     .on_mouse_down(
                         MouseButton::Left,
-                        cx.listener(|this, e: &gpui::MouseDownEvent, _w, cx| {
+                        cx.listener(move |this, e: &gpui::MouseDownEvent, _w, cx| {
                             let max = this.editor.read(cx).max_line_width();
+                            let view = this
+                                .editor
+                                .read(cx)
+                                .viewport_size()
+                                .map(|(w, _)| w)
+                                .unwrap_or(px(0.0));
                             this.drag_hscrollbar = Some(crate::app::HScrollbarDrag {
                                 start_x: e.position.x,
                                 start_left: this.editor.read(cx).scroll_left(),
-                                track_width: px(400.0),
-                                max_left: max,
+                                track_width: (view - theme.s(Metrics::SCROLLBAR) * 2.0)
+                                    .max(px(1.0)),
+                                max_left: (max - view).max(px(0.0)),
                             });
                             cx.notify();
                         }),
@@ -381,8 +403,9 @@ impl NotepadApp {
                             .absolute()
                             .top(px(1.0))
                             .bottom(px(1.0))
-                            .left(px(1.0))
-                            .w(px(60.0))
+                            .left(gpui::relative(pos_frac * (1.0 - thumb_frac)))
+                            .w(gpui::relative(thumb_frac.max(0.05)))
+                            .min_w(px(16.0))
                             .bg(theme.scroll_button())
                             .border_1()
                             .border_color(theme.rule_dark()),
@@ -490,10 +513,10 @@ impl NotepadApp {
         glyph: &'static str,
         label: &'static str,
         close: bool,
-        theme: Theme,
         cx: &mut Context<Self>,
         action: fn(&mut Self, &mut Window, &mut Context<Self>),
     ) -> gpui::Stateful<gpui::Div> {
+        let theme = self.theme;
         div()
             .id(id)
             .role(Role::Button)
@@ -598,30 +621,23 @@ impl NotepadApp {
                     .text_color(theme.title_text(active))
                     .child(title),
             )
-            .child(self.caption_button(
-                "cap-min",
-                "—",
-                "Minimize",
-                false,
-                theme,
-                cx,
-                |_t, w, _cx| {
+            .child(
+                self.caption_button("cap-min", "—", "Minimize", false, cx, |_t, w, _cx| {
                     w.minimize_window();
-                },
-            ))
+                }),
+            )
             .child(self.caption_button(
                 "cap-max",
                 max_glyph,
                 "Maximize",
                 false,
-                theme,
                 cx,
                 |_t, w, _cx| {
                     w.zoom_window();
                 },
             ))
             .child(
-                self.caption_button("cap-close", "✕", "Close", true, theme, cx, |t, w, cx| {
+                self.caption_button("cap-close", "✕", "Close", true, cx, |t, w, cx| {
                     t.request_exit(w, cx);
                 }),
             )
@@ -636,6 +652,7 @@ impl gpui::Render for NotepadApp {
         let status_visible = self.status_bar_visible();
         let word_wrap = self.settings.word_wrap;
         let (caret_line, caret_col) = self.editor.read(cx).caret_line_col();
+        let editor_focus = self.editor.read(cx).focus_handle.clone();
         let editor_entity = self.editor.clone();
 
         // Menu bar.
@@ -702,6 +719,7 @@ impl gpui::Render for NotepadApp {
             .id("editor-area")
             .role(Role::MultilineTextInput)
             .aria_label("Text editor")
+            .track_focus(&editor_focus)
             .flex_1()
             .relative()
             .bg(theme.paper())
@@ -729,19 +747,30 @@ impl gpui::Render for NotepadApp {
                     e.update(cx, |s, cx| s.on_mouse_up(ev, w, cx));
                 }
             })
+            // Releasing a drag-selection outside the editor (over the menu
+            // bar, say) must end the selection too, or the next hover
+            // keeps extending it.
+            .on_mouse_up_out(MouseButton::Left, {
+                let e = editor_entity.clone();
+                move |ev, w, cx| {
+                    e.update(cx, |s, cx| s.on_mouse_up(ev, w, cx));
+                }
+            })
             .on_mouse_move({
                 let e = editor_entity.clone();
                 move |ev, w, cx| {
                     e.update(cx, |s, cx| s.on_mouse_move(ev, w, cx));
                 }
             })
-            .on_scroll_wheel({
+            .on_scroll({
                 let e = editor_entity.clone();
                 move |ev, w, cx| {
                     e.update(cx, |s, cx| s.on_scroll_wheel(ev, w, cx));
                 }
             })
-            .child(EditorElement::new(editor_entity.clone()));
+            // The editor renders as its own child view, so its notifies
+            // repaint only the text area instead of the whole window.
+            .child(editor_entity.clone());
 
         let mut column = div()
             .flex()
@@ -868,7 +897,44 @@ impl gpui::Render for NotepadApp {
             }))
             .on_action(cx.listener(|this, _: &UndoEdit, w, cx| {
                 if !this.modal_active() {
-                    this.editor.update(cx, |ed, cx| ed.undo(w, cx))
+                    this.act_undo(w, cx)
+                }
+            }))
+            // Menu-only commands have handlers too, so dispatching them
+            // (a future binding, an accessibility action) is never a no-op.
+            .on_action(cx.listener(|this, _: &SaveAsDocument, w, cx| {
+                if !this.modal_active() {
+                    this.save_as(false, w, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &PageSetupCmd, w, cx| {
+                if !this.modal_active() {
+                    this.show_page_setup(w, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &ToggleWordWrap, _w, cx| {
+                if !this.modal_active() {
+                    this.toggle_word_wrap(cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &FontCmd, w, cx| {
+                if !this.modal_active() {
+                    this.show_font(w, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &ToggleStatusBar, _w, cx| {
+                if !this.modal_active() {
+                    this.toggle_status_bar(cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &ToggleDarkMode, _w, cx| {
+                if !this.modal_active() {
+                    this.toggle_dark_mode(cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &AboutCmd, w, cx| {
+                if !this.modal_active() {
+                    this.show_about(w, cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &WindowMenuKey, w, _cx| {
@@ -935,6 +1001,7 @@ impl gpui::Render for NotepadApp {
             .on_action(cx.listener(|this, _: &WordDelete, w, cx| this.act_delete(true, w, cx)))
             .on_action(cx.listener(|this, _: &EnterKey, w, cx| this.act_enter(w, cx)))
             .on_action(cx.listener(|this, _: &TabKey, w, cx| this.act_tab(w, cx)))
+            .on_action(cx.listener(|this, _: &TabBackKey, w, cx| this.act_tab_back(w, cx)))
             .on_action(cx.listener(|this, _: &EscapeKey, w, cx| this.act_escape(w, cx)))
             .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, w, cx| {
                 this.on_files_dropped(paths.paths().to_vec(), w, cx);
@@ -957,7 +1024,9 @@ impl gpui::Render for NotepadApp {
                 }),
             ));
             if let Some(menu) = menus.get(open) {
-                root = root.child(self.menu_popup(menu, popup_left, theme, cx));
+                let clamped_left =
+                    popup_left.min((window.viewport_size().width - px(210.0)).max(px(0.0)));
+                root = root.child(self.menu_popup(menu, clamped_left, theme, cx));
             }
         }
         if self.context_menu.is_some() {
@@ -968,7 +1037,7 @@ impl gpui::Render for NotepadApp {
                     cx.notify();
                 }),
             ));
-            root = root.child(self.context_popup(theme, cx));
+            root = root.child(self.context_popup(theme, window.viewport_size(), cx));
         }
         if self.find.is_some() {
             root = root.child(self.find_panel(theme, cx));
@@ -977,5 +1046,31 @@ impl gpui::Render for NotepadApp {
             root = root.child(self.modal_layer(theme, window, cx));
         }
         root
+    }
+}
+
+/// (thumb size, thumb position) as fractions of the track, for a viewport
+/// of `view` over `content` scrolled by `position` (all in pixels).
+fn thumb_fractions(view: f32, content: f32, position: f32) -> (f32, f32) {
+    if content <= view || content <= 0.0 {
+        return (1.0, 0.0);
+    }
+    let thumb = (view / content).clamp(0.0, 1.0);
+    let pos = (position / (content - view)).clamp(0.0, 1.0);
+    (thumb, pos)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::thumb_fractions;
+
+    #[test]
+    fn horizontal_thumb_reflects_position() {
+        // FIND-019: the thumb used to sit fixed at the left at 60px wide.
+        assert_eq!(thumb_fractions(100.0, 100.0, 0.0), (1.0, 0.0));
+        assert_eq!(thumb_fractions(100.0, 400.0, 0.0), (0.25, 0.0));
+        assert_eq!(thumb_fractions(100.0, 400.0, 150.0), (0.25, 0.5));
+        assert_eq!(thumb_fractions(100.0, 400.0, 9_999.0), (0.25, 1.0));
+        assert_eq!(thumb_fractions(0.0, 0.0, 0.0), (1.0, 0.0));
     }
 }

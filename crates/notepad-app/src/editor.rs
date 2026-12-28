@@ -10,11 +10,10 @@
 use gpui::{
     fill, point, px, Bounds, ClipboardItem, Context, Element, ElementId, EntityInputHandler,
     FocusHandle, GlobalElementId, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, PaintQuad, Pixels, Point, ScrollWheelEvent, ShapedLine, SharedString, Style,
-    TextRun, UTF16Selection, Window,
+    MouseUpEvent, PaintQuad, Pixels, Point, ScrollEvent, ShapedLine, SharedString, Style, TextRun,
+    UTF16Selection, Window,
 };
-use notepad_core::metrics::{byte_of_char, char_count, char_of_byte};
-use notepad_core::{EditHistory, EditorFont, FontFaceStyle};
+use notepad_core::{EditHistory, EditorFont};
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -46,16 +45,93 @@ pub struct EditorState {
     last_layout: Option<VisibleLayout>,
     last_bounds: Option<Bounds<Pixels>>,
     lines_per_wheel: usize,
+    /// A (byte, char, UTF-16) triple known to name the same position, kept
+    /// near the caret so offset conversions count only the text between
+    /// the anchor and the target instead of rescanning from byte 0.
+    offset_anchor: (usize, usize, usize),
+}
+
+/// Maps display (tab-expanded) byte offsets within one line back to source
+/// byte offsets. Without tabs the display text *is* the source text and each
+/// byte maps to the start of its character, so keeping the text (already
+/// built for shaping) answers every query exactly — a per-byte table would
+/// cost 8 bytes per byte on every frame for a huge single line.
+enum SourceMap {
+    Identity(std::sync::Arc<str>),
+    /// display byte -> source byte offset within the line (len = display len + 1).
+    Table(Vec<usize>),
+}
+
+impl SourceMap {
+    fn at(&self, display: usize) -> usize {
+        match self {
+            SourceMap::Identity(text) => snap_to_boundary(text, display),
+            SourceMap::Table(table) => table[display],
+        }
+    }
+
+    fn get(&self, display: usize) -> Option<usize> {
+        match self {
+            SourceMap::Identity(text) => (display <= text.len()).then(|| self.at(display)),
+            SourceMap::Table(table) => table.get(display).copied(),
+        }
+    }
+
+    /// The source offset of the end sentinel (the line length).
+    fn last(&self) -> usize {
+        match self {
+            SourceMap::Identity(text) => text.len(),
+            SourceMap::Table(table) => table.last().copied().unwrap_or(0),
+        }
+    }
+
+    /// First display index whose source offset is at least `source`.
+    fn position_ge(&self, source: usize) -> Option<usize> {
+        match self {
+            // Entries are non-decreasing and the entry at a boundary equals
+            // it, so the first index reaching `source` is the first
+            // character boundary at or after it.
+            SourceMap::Identity(text) => {
+                if source > text.len() {
+                    None
+                } else {
+                    let mut boundary = source;
+                    while !text.is_char_boundary(boundary) {
+                        boundary += 1;
+                    }
+                    Some(boundary)
+                }
+            }
+            SourceMap::Table(table) => table.iter().position(|&s| s >= source),
+        }
+    }
+
+    /// Last display index whose source offset equals `source`.
+    fn rposition_eq(&self, source: usize) -> Option<usize> {
+        match self {
+            SourceMap::Identity(text) => {
+                if source == text.len() {
+                    Some(source)
+                } else if source < text.len() && text.is_char_boundary(source) {
+                    text[source..]
+                        .chars()
+                        .next()
+                        .map(|c| source + c.len_utf8() - 1)
+                } else {
+                    None
+                }
+            }
+            SourceMap::Table(table) => table.iter().rposition(|&s| s == source),
+        }
+    }
 }
 
 /// One shaped display row of a logical line (soft-wrap segment).
 struct DisplayRow {
-    line: usize,
     /// Byte range in the *display* (tab-expanded) line text.
     display_range: Range<usize>,
     shaped: ShapedLine,
-    /// display byte -> source byte offset within the line (len = display len + 1).
-    to_source: std::sync::Arc<Vec<usize>>,
+    to_source: std::sync::Arc<SourceMap>,
     /// Byte offset of the line start in the document.
     line_byte_start: usize,
 }
@@ -63,29 +139,15 @@ struct DisplayRow {
 struct VisibleLayout {
     rows: Vec<DisplayRow>,
     line_height: Pixels,
-    first_line: usize,
-    /// Display rows in the whole first visible line that were skipped above.
-    skipped_rows: usize,
     caret: Option<PaintQuad>,
-    selection: Vec<PaintQuad>,
-    content_width: Pixels,
     max_line_width: Pixels,
 }
 
-/// Expands tabs to spaces up to the next 8-column stop, returning the display text
-/// and a map from each display byte to its source byte offset (plus end entry).
-fn expand_tabs_mapped(line: &str) -> (String, Vec<usize>) {
+/// Expands tabs to spaces up to the next 8-column stop, returning the display
+/// text and the map from display bytes back to source bytes.
+fn expand_tabs_mapped(line: &str) -> (String, SourceMap) {
     if !line.contains('\t') {
-        let mut map = Vec::with_capacity(line.len() + 1);
-        let mut idx = 0;
-        for c in line.chars() {
-            for _ in 0..c.len_utf8() {
-                map.push(idx);
-            }
-            idx += c.len_utf8();
-        }
-        map.push(line.len());
-        return (line.to_string(), map);
+        return (line.to_string(), SourceMap::Identity(line.into()));
     }
     let mut out = String::new();
     let mut map: Vec<usize> = Vec::new();
@@ -109,61 +171,43 @@ fn expand_tabs_mapped(line: &str) -> (String, Vec<usize>) {
         source += c.len_utf8();
     }
     map.push(line.len());
-    (out, map)
+    (out, SourceMap::Table(map))
 }
 
-/// Line starts after replacing `range` with `new_text`, spliced from the old
-/// index instead of rescanning the whole document.
-fn spliced_line_starts(old: &[usize], range: &Range<usize>, new_text: &str) -> Vec<usize> {
-    let line_of = |byte: usize| match old.binary_search(&byte) {
+/// Updates line starts in place after replacing `range` with `new_text`,
+/// instead of copying the whole index on every keystroke: the starts inside
+/// the replaced span are spliced out, the new ones spliced in, and only the
+/// tail offsets shift by the length delta.
+fn splice_line_starts(starts: &mut Vec<usize>, range: &Range<usize>, new_text: &str) {
+    let line_of = |byte: usize| match starts.binary_search(&byte) {
         Ok(line) => line,
         Err(next) => next.saturating_sub(1),
     };
     let first_line = line_of(range.start);
     let last_old_line = line_of(range.end);
     let delta = new_text.len() as isize - (range.end - range.start) as isize;
-    let mut starts: Vec<usize> = old[..=first_line].to_vec();
-    for (i, b) in new_text.bytes().enumerate() {
-        if b == b'\n' {
-            starts.push(range.start + i + 1);
+    let inserted: Vec<usize> = new_text
+        .bytes()
+        .enumerate()
+        .filter(|(_, b)| *b == b'\n')
+        .map(|(i, _)| range.start + i + 1)
+        .collect();
+    let tail_start = first_line + 1 + inserted.len();
+    starts.splice(first_line + 1..last_old_line + 1, inserted);
+    if delta != 0 {
+        for start in &mut starts[tail_start..] {
+            *start = (*start as isize + delta) as usize;
         }
     }
-    starts.extend(
-        old[last_old_line + 1..]
-            .iter()
-            .map(|&st| (st as isize + delta) as usize),
-    );
-    starts
 }
 
-#[cfg(test)]
-mod splice_tests {
-    use super::*;
-
-    #[test]
-    fn splice_matches_full_rescan() {
-        let cases: &[(&str, usize, usize, &str)] = &[
-            ("abc\ndef\nghi", 0, 0, "x"),
-            ("abc\ndef\nghi", 4, 4, "\n"),
-            ("abc\ndef\nghi", 2, 6, "X\nY"),
-            ("abc\ndef\nghi", 0, 11, "only"),
-            ("abc", 3, 3, "\n\n"),
-            ("a\nb", 1, 2, ""),
-            ("a\nb\nc", 2, 4, "zz"),
-            ("", 0, 0, "hi\nthere"),
-        ];
-        for (text, start, end, new_text) in cases {
-            let old = compute_line_starts(text);
-            let got = spliced_line_starts(&old, &(*start..*end), new_text);
-            let mut edited = text.to_string();
-            edited.replace_range(*start..*end, new_text);
-            assert_eq!(
-                got,
-                compute_line_starts(&edited),
-                "case {text:?} {start}..{end} +{new_text:?}"
-            );
-        }
+/// The largest character-boundary offset in `text` at or before `offset`.
+fn snap_to_boundary(text: &str, offset: usize) -> usize {
+    let mut offset = offset.min(text.len());
+    while offset > 0 && !text.is_char_boundary(offset) {
+        offset -= 1;
     }
+    offset
 }
 
 fn compute_line_starts(text: &str) -> Vec<usize> {
@@ -199,14 +243,74 @@ impl EditorState {
             last_layout: None,
             last_bounds: None,
             lines_per_wheel: 3,
+            offset_anchor: (0, 0, 0),
         }
     }
 
     pub fn text(&self) -> &str {
         &self.text
     }
-    pub fn char_count(&self) -> usize {
-        char_count(&self.text)
+    /// (char, UTF-16) counts for `byte`, counted from the anchor.
+    fn counts_from_anchor(&self, byte: usize) -> (usize, usize) {
+        let byte = snap_to_boundary(&self.text, byte);
+        let (anchor_byte, anchor_char, anchor_utf16) = self.offset_anchor;
+        if byte >= anchor_byte {
+            let slice = &self.text[anchor_byte..byte];
+            (
+                anchor_char + slice.chars().count(),
+                anchor_utf16 + slice.chars().map(|c| c.len_utf16()).sum::<usize>(),
+            )
+        } else {
+            let slice = &self.text[byte..anchor_byte];
+            (
+                anchor_char - slice.chars().count(),
+                anchor_utf16 - slice.chars().map(|c| c.len_utf16()).sum::<usize>(),
+            )
+        }
+    }
+
+    fn char_of_byte_at(&self, byte: usize) -> usize {
+        self.counts_from_anchor(byte).0
+    }
+
+    fn byte_of_char_at(&self, chars: usize) -> usize {
+        let (anchor_byte, anchor_char, _) = self.offset_anchor;
+        if chars >= anchor_char {
+            let mut byte = anchor_byte;
+            for c in self.text[anchor_byte..].chars().take(chars - anchor_char) {
+                byte += c.len_utf8();
+            }
+            byte
+        } else {
+            let mut byte = anchor_byte;
+            for c in self.text[..anchor_byte]
+                .chars()
+                .rev()
+                .take(anchor_char - chars)
+            {
+                byte -= c.len_utf8();
+            }
+            byte
+        }
+    }
+
+    /// Records an edit's effect on the counts and moves the anchor to just
+    /// past the inserted text (where the caret normally lands). `counts_at_start`
+    /// must come from `counts_from_anchor(range.start)` before the edit.
+    fn note_edit(
+        &mut self,
+        range_start: usize,
+        counts_at_start: (usize, usize),
+        _removed: &str,
+        inserted: &str,
+    ) {
+        let inserted_chars = inserted.chars().count();
+        let inserted_utf16: usize = inserted.chars().map(|c| c.len_utf16()).sum();
+        self.offset_anchor = (
+            range_start + inserted.len(),
+            counts_at_start.0 + inserted_chars,
+            counts_at_start.1 + inserted_utf16,
+        );
     }
     pub fn line_count(&self) -> usize {
         self.line_starts.len()
@@ -223,9 +327,6 @@ impl EditorState {
     pub fn can_undo(&self) -> bool {
         self.history.can_undo()
     }
-    pub fn cursor_offset(&self) -> usize {
-        self.head
-    }
     pub fn selected_text(&self) -> String {
         self.text[self.selected_range()].to_string()
     }
@@ -238,10 +339,7 @@ impl EditorState {
     /// Selection as character offsets (start, end).
     pub fn selection_chars(&self) -> (usize, usize) {
         let r = self.selected_range();
-        (
-            char_of_byte(&self.text, r.start),
-            char_of_byte(&self.text, r.end),
-        )
+        (self.char_of_byte_at(r.start), self.char_of_byte_at(r.end))
     }
 
     pub fn line_of_byte(&self, byte: usize) -> usize {
@@ -264,6 +362,7 @@ impl EditorState {
     /// Replaces the whole document (open/new). Undo history is cleared.
     pub fn set_document(&mut self, text: String, cx: &mut Context<Self>) {
         self.text = text.replace("\r\n", "\n");
+        self.offset_anchor = (0, 0, 0);
         self.line_starts = compute_line_starts(&self.text);
         self.anchor = 0;
         self.head = 0;
@@ -282,10 +381,20 @@ impl EditorState {
         let now = notepad_storage::now_millis();
         let new_text = text.replace("\r\n", "\n");
         let old_text = std::mem::replace(&mut self.text, new_text.clone());
+        self.offset_anchor = (0, 0, 0);
         self.history.record(0, &old_text, &new_text, true, now);
         self.line_starts = compute_line_starts(&self.text);
-        self.anchor = self.anchor.min(self.text.len());
-        self.head = self.head.min(self.text.len());
+        // Old-document byte offsets are not valid positions in the new text:
+        // clamping to its length can still leave the caret inside a
+        // multibyte character, which panics the next time it is sliced.
+        // Snap down to a character boundary and drop composition/scroll
+        // state that referred to the old text.
+        self.anchor = snap_to_boundary(&self.text, self.anchor);
+        self.head = snap_to_boundary(&self.text, self.head);
+        self.marked_range = None;
+        self.top_line = self.top_line.min(self.line_starts.len().saturating_sub(1));
+        self.top_row = 0;
+        self.goal_x = None;
         self.version += 1;
         self.last_layout = None;
         cx.notify();
@@ -293,9 +402,11 @@ impl EditorState {
 
     fn apply_edit(&mut self, range: Range<usize>, new_text: &str, whole: bool) {
         let removed = self.text[range.clone()].to_string();
-        let char_start = char_of_byte(&self.text, range.start);
-        self.line_starts = spliced_line_starts(&self.line_starts, &range, new_text);
+        let counts_at_start = self.counts_from_anchor(range.start);
+        let char_start = counts_at_start.0;
+        splice_line_starts(&mut self.line_starts, &range, new_text);
         self.text.replace_range(range.clone(), new_text);
+        self.note_edit(range.start, counts_at_start, &removed, new_text);
         self.history.record(
             char_start,
             &removed,
@@ -327,11 +438,17 @@ impl EditorState {
         let Some(entry) = self.history.take() else {
             return;
         };
-        let start = byte_of_char(&self.text, entry.start);
+        let start = self.byte_of_char_at(entry.start);
+        let counts_at_start = self.counts_from_anchor(start);
         let end = start + entry.inserted.len();
-        let end = end.min(self.text.len());
-        self.line_starts = spliced_line_starts(&self.line_starts, &(start..end), &entry.removed);
+        // Never slice mid-character, even if the document no longer matches
+        // what this entry recorded (e.g. interim IME text): undoing a
+        // slightly wrong range beats panicking in replace_range.
+        let end = snap_to_boundary(&self.text, end.min(self.text.len())).max(start);
+        let removed_now = self.text[start..end].to_string();
+        splice_line_starts(&mut self.line_starts, &(start..end), &entry.removed);
         self.text.replace_range(start..end, &entry.removed);
+        self.note_edit(start, counts_at_start, &removed_now, &entry.removed);
         self.version += 1;
         let caret = start + entry.removed.len();
         self.anchor = caret;
@@ -343,8 +460,8 @@ impl EditorState {
     }
 
     pub fn select_range_chars(&mut self, start: usize, end: usize, cx: &mut Context<Self>) {
-        self.anchor = byte_of_char(&self.text, start);
-        self.head = byte_of_char(&self.text, end);
+        self.anchor = self.byte_of_char_at(start);
+        self.head = self.byte_of_char_at(end);
         self.ensure_caret_visible();
         cx.notify();
     }
@@ -391,11 +508,18 @@ impl EditorState {
     }
 
     fn grapheme_before(&self, byte: usize) -> usize {
-        self.text[..byte]
+        // Grapheme clusters never span a line feed, so scanning from the
+        // line start finds the same boundary without rescanning the prefix.
+        let line_start = self.line_starts[self.line_of_byte(byte)];
+        if byte == line_start {
+            // The line feed itself is its own one-byte grapheme.
+            return byte.saturating_sub(1);
+        }
+        self.text[line_start..byte]
             .grapheme_indices(true)
             .next_back()
-            .map(|(i, _)| i)
-            .unwrap_or(0)
+            .map(|(i, _)| line_start + i)
+            .unwrap_or(line_start)
     }
     fn grapheme_after(&self, byte: usize) -> usize {
         self.text[byte..]
@@ -408,7 +532,6 @@ impl EditorState {
         // Start of the word the caret is in (or at the end of), else the
         // previous word's start — Godot TextEdit lands on word beginnings.
         let line = self.line_of_byte(byte);
-        let range = self.line_range(line);
         let mut result = if line > 0 {
             self.line_starts[line - 1]
         } else {
@@ -476,6 +599,11 @@ impl EditorState {
             .map(|l| l.max_line_width)
             .unwrap_or(px(0.0))
     }
+    /// Size of the editor's paint area at the last frame, if known yet.
+    pub fn viewport_size(&self) -> Option<(Pixels, Pixels)> {
+        self.last_bounds.map(|b| (b.size.width, b.size.height))
+    }
+
     pub fn visible_lines_estimate(&self) -> usize {
         match (self.last_layout.as_ref(), self.last_bounds) {
             (Some(l), Some(b)) if l.line_height > px(0.0) => {
@@ -546,8 +674,7 @@ impl EditorState {
         let source_in_line = row
             .to_source
             .get(display_pos)
-            .copied()
-            .unwrap_or_else(|| row.to_source.last().copied().unwrap_or(0));
+            .unwrap_or_else(|| row.to_source.last());
         (row.line_byte_start + source_in_line).min(self.text.len())
     }
 
@@ -598,8 +725,12 @@ impl EditorState {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.selecting = false;
-        cx.notify();
+        // Notify only on the selecting -> idle transition; a bare release
+        // changes nothing and used to rebuild the whole window.
+        if self.selecting {
+            self.selecting = false;
+            cx.notify();
+        }
     }
 
     pub fn on_mouse_move(
@@ -616,7 +747,7 @@ impl EditorState {
 
     pub fn on_scroll_wheel(
         &mut self,
-        event: &ScrollWheelEvent,
+        event: &ScrollEvent,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -634,9 +765,13 @@ impl EditorState {
     }
 
     fn word_at(&self, byte: usize) -> (usize, usize) {
-        for (i, w) in self.text.unicode_word_indices() {
-            if byte >= i && byte <= i + w.len() {
-                return (i, i + w.len());
+        // Words never span a line feed, so the containing word (if any) is on
+        // the caret's own line — no need to scan the whole document.
+        let range = self.line_range(self.line_of_byte(byte));
+        for (i, w) in self.text[range.clone()].unicode_word_indices() {
+            let start = range.start + i;
+            if byte >= start && byte <= start + w.len() {
+                return (start, start + w.len());
             }
         }
         (byte, self.grapheme_after(byte))
@@ -651,10 +786,6 @@ impl EditorState {
     pub fn caret_visible(&self) -> bool {
         self.caret_visible
     }
-    pub fn reset_blink(&mut self) {
-        self.caret_visible = true;
-    }
-
     // ---- keyboard movement ----
 
     fn vertical_target(&mut self, delta: isize) -> usize {
@@ -664,13 +795,9 @@ impl EditorState {
             let caret = self.head;
             let mut current: Option<(usize, Pixels)> = None;
             for (i, row) in layout.rows.iter().enumerate() {
-                let row_start = row.line_byte_start + row.to_source[row.display_range.start];
-                let row_end = row.line_byte_start
-                    + row
-                        .to_source
-                        .get(row.display_range.end)
-                        .copied()
-                        .unwrap_or(0);
+                let row_start = row.line_byte_start + row.to_source.at(row.display_range.start);
+                let row_end =
+                    row.line_byte_start + row.to_source.get(row.display_range.end).unwrap_or(0);
                 let is_last_row = i + 1 == layout.rows.len();
                 if caret >= row_start
                     && (caret < row_end
@@ -680,8 +807,7 @@ impl EditorState {
                     let src_in_line = caret - row.line_byte_start;
                     let disp = row
                         .to_source
-                        .iter()
-                        .position(|&s| s >= src_in_line)
+                        .position_ge(src_in_line)
                         .unwrap_or(row.display_range.end);
                     let disp_in_row = disp.saturating_sub(row.display_range.start);
                     current = Some((i, row.shaped.x_for_index(disp_in_row)));
@@ -695,7 +821,7 @@ impl EditorState {
                     let row = &layout.rows[target_idx as usize];
                     let disp = row.shaped.closest_index_for_x(goal);
                     let display_pos = row.display_range.start + disp;
-                    let src = row.to_source.get(display_pos).copied().unwrap_or(0);
+                    let src = row.to_source.get(display_pos).unwrap_or(0);
                     self.goal_x = Some(goal);
                     return (row.line_byte_start + src).min(self.text.len());
                 }
@@ -905,23 +1031,42 @@ impl EditorState {
         }
     }
 
-    // UTF-16 helpers for EntityInputHandler.
+    // UTF-16 helpers for EntityInputHandler. Both count from the offset
+    // anchor (kept near the caret), so IME queries stay local instead of
+    // rescanning the document prefix on every call.
     fn offset_from_utf16(&self, offset: usize) -> usize {
-        let mut utf8 = 0usize;
-        let mut utf16 = 0usize;
-        for c in self.text.chars() {
-            if utf16 >= offset {
-                break;
+        let (anchor_byte, _, anchor_utf16) = self.offset_anchor;
+        if offset >= anchor_utf16 {
+            let mut utf8 = anchor_byte;
+            let mut utf16 = anchor_utf16;
+            for c in self.text[anchor_byte..].chars() {
+                if utf16 >= offset {
+                    break;
+                }
+                utf16 += c.len_utf16();
+                utf8 += c.len_utf8();
             }
-            utf16 += c.len_utf16();
-            utf8 += c.len_utf8();
+            utf8
+        } else {
+            let mut utf8 = anchor_byte;
+            let mut utf16 = anchor_utf16;
+            for c in self.text[..anchor_byte].chars().rev() {
+                if utf16 <= offset {
+                    break;
+                }
+                utf16 -= c.len_utf16();
+                utf8 -= c.len_utf8();
+                if utf16 < offset {
+                    // The offset fell inside this character (a surrogate
+                    // pair): the forward scan rounded up past it, so do the same.
+                    return utf8 + c.len_utf8();
+                }
+            }
+            utf8
         }
-        utf8
     }
     fn offset_to_utf16(&self, offset: usize) -> usize {
-        self.text[..offset.min(self.text.len())]
-            .encode_utf16()
-            .count()
+        self.counts_from_anchor(offset).1
     }
     fn range_to_utf16(&self, range: &Range<usize>) -> Range<usize> {
         self.offset_to_utf16(range.start)..self.offset_to_utf16(range.end)
@@ -1026,8 +1171,11 @@ impl EntityInputHandler for EditorState {
         // Marked (IME) text replaces the range without an undo entry per keystroke.
         let clean = new_text.replace("\r\n", "\n");
         let start = range.start;
-        self.line_starts = spliced_line_starts(&self.line_starts, &range, &clean);
+        let counts_at_start = self.counts_from_anchor(start);
+        let removed = self.text[range.clone()].to_string();
+        splice_line_starts(&mut self.line_starts, &range, &clean);
         self.text.replace_range(range, &clean);
+        self.note_edit(start, counts_at_start, &removed, &clean);
         self.version += 1;
         self.marked_range = if clean.is_empty() {
             None
@@ -1066,7 +1214,16 @@ impl EntityInputHandler for EditorState {
         _window: &mut Window,
         _cx: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
-        Some(bounds)
+        // The IME candidate window belongs at the caret, not in a corner of
+        // the whole editor: reuse the caret rectangle from the last layout
+        // (before the first frame there is none, so fall back as before).
+        Some(
+            self.last_layout
+                .as_ref()
+                .and_then(|layout| layout.caret.as_ref())
+                .map(|caret| caret.bounds)
+                .unwrap_or(bounds),
+        )
     }
 
     fn selection_bounds_for_range(
@@ -1097,15 +1254,24 @@ impl gpui::Focusable for EditorState {
     }
 }
 
+/// The editor is its own view so a caret blink or keystroke repaints just
+/// this subtree; the app view re-renders only when chrome state changes
+/// (see the `cx.observe` in `NotepadApp::new`).
+impl gpui::Render for EditorState {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+        EditorElement::new(cx.entity())
+    }
+}
+
 /// Greedy soft-wrap of one display line: break after the last fitting space,
 /// or mid-word when there is none. Returns display-byte ranges (the breaking
 /// space itself is skipped, as XP does).
 fn wrap_display_line(shaped: &ShapedLine, text: &str, width: Pixels) -> Vec<Range<usize>> {
     if text.is_empty() {
-        return vec![0..0];
+        return std::iter::once(0..0).collect();
     }
     if shaped.width <= width {
-        return vec![0..text.len()];
+        return std::iter::once(0..text.len()).collect();
     }
     let mut rows = Vec::new();
     let mut start = 0usize;
@@ -1267,7 +1433,6 @@ impl Element for EditorElement {
         let mut paint_rows: Vec<(ShapedLine, Point<Pixels>)> = Vec::new();
         let mut max_line_width = px(0.0f32);
         let mut y = bounds.top();
-        let mut skipped = 0usize;
         let mut line = top_line;
         let ts = window.text_system().clone();
         while line < total_lines && paint_rows.len() < max_rows {
@@ -1287,11 +1452,10 @@ impl Element for EditorElement {
             let ranges: Vec<Range<usize>> = if word_wrap {
                 wrap_display_line(&full, &display, bounds.size.width)
             } else {
-                vec![0..display.len()]
+                std::iter::once(0..display.len()).collect()
             };
             for (row_idx, dr) in ranges.into_iter().enumerate() {
                 if line == top_line && row_idx < top_row {
-                    skipped += 1;
                     continue;
                 }
                 if paint_rows.len() >= max_rows {
@@ -1310,7 +1474,6 @@ impl Element for EditorElement {
                 };
                 paint_rows.push((shaped.clone(), point(bounds.left() - scroll_left, y)));
                 display_rows.push(DisplayRow {
-                    line,
                     display_range: dr,
                     shaped,
                     to_source: map.clone(),
@@ -1325,13 +1488,9 @@ impl Element for EditorElement {
         let mut caret_quad = None;
         for (i, row) in display_rows.iter().enumerate() {
             let origin_y = bounds.top() + line_height * (i as f32);
-            let row_src_start = row.line_byte_start + row.to_source[row.display_range.start];
-            let row_src_end = row.line_byte_start
-                + row
-                    .to_source
-                    .get(row.display_range.end)
-                    .copied()
-                    .unwrap_or(0);
+            let row_src_start = row.line_byte_start + row.to_source.at(row.display_range.start);
+            let row_src_end =
+                row.line_byte_start + row.to_source.get(row.display_range.end).unwrap_or(0);
             if !selected.is_empty()
                 && selected.end > row_src_start
                 && selected.start < row_src_end.max(row_src_start)
@@ -1339,8 +1498,7 @@ impl Element for EditorElement {
                 let to_disp = |src_byte: usize| -> usize {
                     let in_line = src_byte.saturating_sub(row.line_byte_start);
                     row.to_source
-                        .iter()
-                        .position(|&s| s >= in_line)
+                        .position_ge(in_line)
                         .unwrap_or(row.display_range.end)
                         .saturating_sub(row.display_range.start)
                 };
@@ -1360,8 +1518,7 @@ impl Element for EditorElement {
                 let in_line = caret_byte - row.line_byte_start;
                 let disp = row
                     .to_source
-                    .iter()
-                    .rposition(|&s| s == in_line)
+                    .rposition_eq(in_line)
                     .unwrap_or(row.display_range.start);
                 let in_row = disp.saturating_sub(row.display_range.start);
                 let x = row.shaped.x_for_index(in_row);
@@ -1381,14 +1538,9 @@ impl Element for EditorElement {
         let layout = VisibleLayout {
             rows: display_rows,
             line_height,
-            first_line: top_line,
-            skipped_rows: skipped,
             caret: caret_quad.clone(),
-            selection: selection_quads.clone(),
-            content_width: bounds.size.width,
             max_line_width,
         };
-        drop(ed);
         self.editor.update(cx, |ed, _| {
             ed.last_layout = Some(layout);
             ed.last_bounds = Some(bounds);
@@ -1416,7 +1568,6 @@ impl Element for EditorElement {
         let focus_handle = ed.focus_handle.clone();
         let theme = ed.theme;
         let line_height = px(ed.font.size_pixels() as f32 * ed.theme.scale) * 1.3;
-        drop(ed);
         window.handle_input(
             &focus_handle,
             gpui::ElementInputHandler::new(bounds, self.editor.clone()),
@@ -1444,14 +1595,84 @@ impl Element for EditorElement {
     }
 }
 
-pub fn font_for(font: &EditorFont) -> (SharedString, bool, bool) {
-    (
-        font.family.clone().into(),
-        font.style.is_bold(),
-        font.style.is_italic(),
-    )
-}
+#[cfg(test)]
+mod splice_tests {
+    use super::*;
 
-pub fn style_label(style: FontFaceStyle) -> &'static str {
-    style.label()
+    #[test]
+    fn splice_matches_full_rescan() {
+        let cases: &[(&str, usize, usize, &str)] = &[
+            ("abc\ndef\nghi", 0, 0, "x"),
+            ("abc\ndef\nghi", 4, 4, "\n"),
+            ("abc\ndef\nghi", 2, 6, "X\nY"),
+            ("abc\ndef\nghi", 0, 11, "only"),
+            ("abc", 3, 3, "\n\n"),
+            ("a\nb", 1, 2, ""),
+            ("a\nb\nc", 2, 4, "zz"),
+            ("", 0, 0, "hi\nthere"),
+        ];
+        for (text, start, end, new_text) in cases {
+            let mut got = compute_line_starts(text);
+            splice_line_starts(&mut got, &(*start..*end), new_text);
+            let mut edited = text.to_string();
+            edited.replace_range(*start..*end, new_text);
+            assert_eq!(
+                got,
+                compute_line_starts(&edited),
+                "case {text:?} {start}..{end} +{new_text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn identity_source_map_matches_the_built_table() {
+        // FIND-018: lines without tabs answer map queries from the text
+        // itself; every answer must equal the old per-byte table's.
+        for line in ["hello", "a\u{e9}\u{1f600}b", "", "x"] {
+            let mut table = Vec::new();
+            let mut idx = 0;
+            for c in line.chars() {
+                for _ in 0..c.len_utf8() {
+                    table.push(idx);
+                }
+                idx += c.len_utf8();
+            }
+            table.push(line.len());
+            let map = SourceMap::Identity(line.into());
+            for (disp, &expected) in table.iter().enumerate() {
+                assert_eq!(map.at(disp), expected, "at {disp} in {line:?}");
+                assert_eq!(map.get(disp), Some(expected));
+            }
+            assert_eq!(map.get(line.len() + 1), None);
+            assert_eq!(map.last(), line.len());
+            for src in 0..=line.len() + 1 {
+                assert_eq!(
+                    map.position_ge(src),
+                    table.iter().position(|&s| s >= src),
+                    "position_ge {src} in {line:?}"
+                );
+                assert_eq!(
+                    map.rposition_eq(src),
+                    table.iter().rposition(|&s| s == src),
+                    "rposition_eq {src} in {line:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn snap_keeps_offsets_on_char_boundaries() {
+        // FIND-001: Replace All "x" -> "é" (2 bytes) left head=1 inside
+        // "é"; caret_line_col then panicked slicing text[0..1].
+        let text = "é";
+        let head = snap_to_boundary(text, 1);
+        assert_eq!(head, 0);
+        assert!(head <= text.len() && text.is_char_boundary(head));
+        // In-range boundaries and the end offset pass through untouched.
+        assert_eq!(snap_to_boundary(text, 0), 0);
+        assert_eq!(snap_to_boundary(text, 2), 2);
+        assert_eq!(snap_to_boundary("aé😀", 99), "aé😀".len());
+        assert_eq!(snap_to_boundary("aé😀", 4), 3);
+        assert_eq!(snap_to_boundary("", 5), 0);
+    }
 }

@@ -16,7 +16,6 @@ mod text_input;
 mod theme;
 mod widgets;
 
-use gpui::prelude::*;
 use gpui::{
     point, px, size, App, AppContext, Bounds, KeyBinding, TitlebarOptions, WindowBounds,
     WindowOptions,
@@ -36,20 +35,30 @@ struct CliOptions {
 }
 
 /// Port of `NotepadMain::parse_command_line`.
-fn parse_command_line(args: &[String]) -> CliOptions {
+/// Takes `OsString`s so a non-UTF-8 file name cannot panic the process
+/// (`std::env::args` panics on such arguments); only ASCII switches are
+/// matched as text, everything else stays an exact `PathBuf`.
+fn parse_command_line(args: &[std::ffi::OsString]) -> CliOptions {
     let mut path: Option<PathBuf> = None;
     let mut encoding = EncodingChoice::Detect;
     let mut print = false;
     for argument in args {
-        let lower = argument.to_lowercase();
-        match lower.as_str() {
-            "/a" | "-a" | "--ansi" => encoding = EncodingChoice::Fixed(FileEncoding::Ansi),
-            "/w" | "-w" | "--unicode" => encoding = EncodingChoice::Fixed(FileEncoding::Unicode),
-            "/p" | "-p" | "--print" => print = true,
-            _ => {
-                if !argument.starts_with('-') && path.is_none() {
+        match argument.to_str().map(|s| s.to_lowercase()).as_deref() {
+            Some("/a" | "-a" | "--ansi") => encoding = EncodingChoice::Fixed(FileEncoding::Ansi),
+            Some("/w" | "-w" | "--unicode") => {
+                encoding = EncodingChoice::Fixed(FileEncoding::Unicode)
+            }
+            Some("/p" | "-p" | "--print") => print = true,
+            Some(other) => {
+                if !other.starts_with('-') && path.is_none() {
                     // Godot passed the executable/arguments through; skip argv[0]-likes
                     // handled by the caller (first arg is the program name).
+                    path = Some(PathBuf::from(argument));
+                }
+            }
+            None => {
+                // Not valid UTF-8, so not a switch: a file name to keep exact.
+                if path.is_none() {
                     path = Some(PathBuf::from(argument));
                 }
             }
@@ -113,6 +122,7 @@ fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-delete", WordDelete, None),
         KeyBinding::new("enter", EnterKey, None),
         KeyBinding::new("tab", TabKey, None),
+        KeyBinding::new("shift-tab", TabBackKey, None),
         KeyBinding::new("escape", EscapeKey, None),
         KeyBinding::new("shift-f10", ContextMenuKey, None),
         KeyBinding::new("alt-space", WindowMenuKey, None),
@@ -122,7 +132,7 @@ fn bind_keys(cx: &mut App) {
 /// `/P`: print the file and exit without a window. Returns false when the file
 /// cannot be read or printed — the original then opens the window and shows
 /// the "Cannot open" message instead, so the caller falls through to the GUI.
-fn try_print(path: &PathBuf, encoding: EncodingChoice, settings: &NotepadSettings) -> bool {
+fn try_print(path: &std::path::Path, encoding: EncodingChoice, settings: &NotepadSettings) -> bool {
     let repo = notepad_storage::DocumentRepository::default();
     match repo.read(path, encoding) {
         Ok(file) => {
@@ -137,7 +147,7 @@ fn try_print(path: &PathBuf, encoding: EncodingChoice, settings: &NotepadSetting
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let cli = parse_command_line(&args);
     let settings_repo = JsonFileSettingsRepository::standard(None, None, None);
     let settings = settings_repo.load();
@@ -216,7 +226,17 @@ fn main() {
                 )),
                 ..Default::default()
             },
-            move |window, cx| cx.new(|cx| NotepadApp::new(window, cx, settings.clone(), repo)),
+            move |window, cx| {
+                let view = cx.new(|cx| NotepadApp::new(window, cx, settings.clone(), repo));
+                // Ask before closing with unsaved changes — registered now,
+                // not after the startup task, so closing the window while
+                // it is still opening cannot skip the prompt.
+                let entity = view.clone();
+                window.on_window_should_close(cx, move |window, cx| {
+                    entity.update(cx, |view, cx| view.should_close(window, cx))
+                });
+                view
+            },
         );
         cx.spawn(async move |cx| {
             let window = match open_task.await {
@@ -233,28 +253,27 @@ fn main() {
                 }
                 let __h = view.editor.read(cx).focus_handle.clone();
                 window.focus(&__h, cx);
-                // Ask before closing with unsaved changes.
-                let entity = cx.entity();
-                window.on_window_should_close(cx, move |window, cx| {
-                    entity.update(cx, |view, cx| view.should_close(window, cx))
-                });
                 view.editor.clone()
             }) {
                 Ok(editor) => editor,
                 Err(_) => return,
             };
             cx.update(|cx| cx.activate(true));
-            // Caret blink: toggle roughly twice a second.
+            // Caret blink: toggle roughly twice a second. The task holds
+            // only a weak handle, so it ends as soon as the editor (and its
+            // window) is gone instead of leaking for the process lifetime.
+            let editor = editor.downgrade();
             loop {
                 cx.background_executor()
                     .timer(std::time::Duration::from_millis(530))
                     .await;
-                let keep_going = cx.update(|cx| {
-                    editor.update(cx, |ed, cx| {
+                let keep_going = cx.update(|cx| match editor.upgrade() {
+                    Some(editor) => editor.update(cx, |ed, cx| {
                         let next = !ed.caret_visible();
                         ed.set_caret_visible(next, cx);
                         true
-                    })
+                    }),
+                    None => false,
                 });
                 if !keep_going {
                     break;
@@ -288,5 +307,27 @@ mod tests {
         assert!(cli.print);
         let cli = parse_command_line(&[]);
         assert!(cli.path.is_none() && !cli.print);
+    }
+
+    #[test]
+    fn non_utf8_file_names_do_not_panic_and_stay_exact() {
+        // FIND-008: std::env::args() used to panic on this input.
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStringExt;
+            let raw = std::ffi::OsString::from_vec(b"bad-\xff.txt".to_vec());
+            let cli = parse_command_line(std::slice::from_ref(&raw));
+            assert_eq!(cli.path, Some(PathBuf::from(raw)));
+            // Switches before it are still recognised.
+            let cli = parse_command_line(&[
+                "/A".into(),
+                std::ffi::OsString::from_vec(b"bad-\xff.txt".to_vec()),
+            ]);
+            assert!(matches!(
+                cli.encoding,
+                EncodingChoice::Fixed(FileEncoding::Ansi)
+            ));
+            assert!(cli.path.is_some());
+        }
     }
 }

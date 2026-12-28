@@ -19,6 +19,9 @@ pub struct TextBox {
     last_layout: Option<ShapedLine>,
     last_bounds: Option<Bounds<Pixels>>,
     is_selecting: bool,
+    /// Horizontal scroll: how far the text is shifted left so the caret
+    /// stays inside the field when the content is wider than it.
+    scroll_offset: Pixels,
     pub theme: Theme,
 }
 
@@ -33,6 +36,7 @@ impl TextBox {
             last_layout: None,
             last_bounds: None,
             is_selecting: false,
+            scroll_offset: px(0.0),
             theme,
         }
     }
@@ -189,7 +193,7 @@ impl TextBox {
         if position.y > bounds.bottom() {
             return self.content.len();
         }
-        line.closest_index_for_x((position.x - bounds.left()).max(px(0.0)))
+        line.closest_index_for_x((position.x - bounds.left() + self.scroll_offset).max(px(0.0)))
     }
 
     pub fn on_mouse_down(
@@ -324,7 +328,7 @@ impl EntityInputHandler for TextBox {
         &mut self,
         range_utf16: Option<Range<usize>>,
         new_text: &str,
-        _sel: Option<Range<usize>>,
+        new_selected_range_utf16: Option<Range<usize>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -341,7 +345,24 @@ impl EntityInputHandler for TextBox {
         } else {
             Some(range.start..range.start + new_text.len())
         };
-        self.selected_range = range.start + new_text.len()..range.start + new_text.len();
+        // Honor the range the input method selected inside the marked text
+        // (GPUI passes it in UTF-16 units relative to the new text).
+        let caret = match &new_selected_range_utf16 {
+            Some(sel) => {
+                let mut utf8 = 0usize;
+                let mut utf16 = 0usize;
+                for c in new_text.chars() {
+                    if utf16 >= sel.start {
+                        break;
+                    }
+                    utf16 += c.len_utf16();
+                    utf8 += c.len_utf8();
+                }
+                range.start + utf8
+            }
+            None => range.start + new_text.len(),
+        };
+        self.selected_range = caret..caret;
         self.selection_reversed = false;
         window.notify_text_input_changed(&self.focus_handle);
         cx.notify();
@@ -353,6 +374,15 @@ impl EntityInputHandler for TextBox {
         _w: &mut Window,
         _cx: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
+        // Place the IME candidate window at the caret when its layout is
+        // known, instead of at the whole field.
+        if let (Some(line), Some(last)) = (&self.last_layout, self.last_bounds) {
+            let x = last.left() + line.x_for_index(self.cursor_offset()) - self.scroll_offset;
+            return Some(Bounds::from_corners(
+                point(x, last.top()),
+                point(x + px(1.0), last.bottom()),
+            ));
+        }
         Some(bounds)
     }
     fn selection_bounds_for_range(
@@ -387,6 +417,7 @@ impl Element for TextBoxElement {
         Option<gpui::PaintQuad>,
         Option<gpui::PaintQuad>,
         bool,
+        Pixels,
     );
 
     fn id(&self) -> Option<ElementId> {
@@ -424,7 +455,7 @@ impl Element for TextBoxElement {
         let selected = input.selected_range.clone();
         let cursor = input.cursor_offset();
         let focused = input.focus_handle.is_focused(window);
-        drop(input);
+        let mut offset = input.scroll_offset;
         let style = window.text_style();
         let run = TextRun {
             len: content.len(),
@@ -438,17 +469,24 @@ impl Element for TextBoxElement {
         let line = window
             .text_system()
             .shape_line(content, font_size, &[run], None);
+        // Keep the caret inside the field when the text outgrows it: shift
+        // left only as far as needed, and back when the caret returns.
+        let caret_x = line.x_for_index(cursor);
+        if caret_x - offset > bounds.size.width - px(1.0) {
+            offset = caret_x - (bounds.size.width - px(1.0));
+        }
+        if caret_x < offset {
+            offset = caret_x;
+        }
+        if line.width <= bounds.size.width {
+            offset = px(0.0);
+        }
+        let left = bounds.left() - offset;
         let selection = if !selected.is_empty() {
             Some(fill(
                 Bounds::from_corners(
-                    point(
-                        bounds.left() + line.x_for_index(selected.start),
-                        bounds.top(),
-                    ),
-                    point(
-                        bounds.left() + line.x_for_index(selected.end),
-                        bounds.bottom(),
-                    ),
+                    point(left + line.x_for_index(selected.start), bounds.top()),
+                    point(left + line.x_for_index(selected.end), bounds.bottom()),
                 ),
                 theme.highlight(),
             ))
@@ -457,11 +495,8 @@ impl Element for TextBoxElement {
         };
         let caret = fill(
             Bounds::from_corners(
-                point(bounds.left() + line.x_for_index(cursor), bounds.top()),
-                point(
-                    bounds.left() + line.x_for_index(cursor) + px(1.0),
-                    bounds.bottom(),
-                ),
+                point(left + caret_x, bounds.top()),
+                point(left + caret_x + px(1.0), bounds.bottom()),
             ),
             theme.text(),
         );
@@ -469,8 +504,9 @@ impl Element for TextBoxElement {
         self.input.update(cx, |input, _| {
             input.last_layout = Some(line_clone);
             input.last_bounds = Some(bounds);
+            input.scroll_offset = offset;
         });
-        (Some(line), caret.into(), selection, focused)
+        (Some(line), caret.into(), selection, focused, offset)
     }
 
     fn paint(
@@ -486,7 +522,6 @@ impl Element for TextBoxElement {
         let input = self.input.read(cx);
         let focus = input.focus_handle.clone();
         let theme = input.theme;
-        drop(input);
         window.handle_input(
             &focus,
             gpui::ElementInputHandler::new(bounds, self.input.clone()),
@@ -498,7 +533,7 @@ impl Element for TextBoxElement {
         }
         if let Some(line) = &prepaint.0 {
             let _ = line.paint(
-                point(bounds.left(), bounds.top()),
+                point(bounds.left() - prepaint.4, bounds.top()),
                 window.line_height(),
                 gpui::TextAlign::Left,
                 None,

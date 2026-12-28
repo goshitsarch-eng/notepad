@@ -3,9 +3,7 @@
 //! formatting, menus and dialogs, reaching files/settings/printing only through
 //! the `notepad-storage` services.
 
-use gpui::{
-    div, point, prelude::*, px, Context, Entity, FocusHandle, MouseButton, Pixels, Point, Window,
-};
+use gpui::{prelude::*, px, Context, Entity, FocusHandle, Pixels, Point, Task, Window};
 use notepad_core::{
     format_modified, EncodingChoice, FileEncoding, FileErrorKind, FileTypeFilter, NotepadSettings,
     SearchOptions,
@@ -13,9 +11,9 @@ use notepad_core::{
 use notepad_storage::{DirectoryEntry, DocumentRepository, FileSystem, JsonFileSettingsRepository};
 use std::path::PathBuf;
 
-use crate::editor::{EditorElement, EditorState};
+use crate::editor::EditorState;
 use crate::text_input::TextBox;
-use crate::theme::{Metrics, Theme};
+use crate::theme::Theme;
 
 /// Documents longer than this many characters ask before they open.
 pub const LARGE_DOCUMENT_CHARACTERS: usize = 16 * 1024 * 1024;
@@ -166,7 +164,35 @@ pub struct NotepadApp {
     /// Continuation to run after a save the user agreed to (discard prompt
     /// answered Yes). Cleared without running when the save is cancelled/fails.
     pub(crate) pending_after_save: Option<Continuation>,
+    /// What the window chrome last rendered from the editor (version, caret
+    /// line/col, selection, undo, has-text, scroll, line count, max width).
+    /// The editor observe compares against it so a caret blink does not
+    /// re-render the whole window.
+    pub(crate) chrome_snapshot: ChromeSnapshot,
+    /// Bumped whenever the shown document is replaced or another open
+    /// starts, so a slow background read cannot land on a newer document.
+    pub(crate) io_generation: u64,
+    /// Bumped for every background save; completions apply in order.
+    pub(crate) save_generation: u64,
+    /// Highest save generation whose completion has been applied.
+    pub(crate) finished_save_generation: u64,
+    /// Tail of the background-save chain. Each save awaits the previous
+    /// one, so renames on disk land in the order saves were requested.
+    pub(crate) write_tail: Option<Task<()>>,
 }
+
+pub(crate) type ChromeSnapshot = (
+    u64,
+    usize,
+    usize,
+    bool,
+    bool,
+    bool,
+    usize,
+    usize,
+    Pixels,
+    Pixels,
+);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ComboKind {
@@ -188,6 +214,15 @@ pub(crate) struct HScrollbarDrag {
     pub(crate) max_left: Pixels,
 }
 
+/// One background save's outcome, bundled for `finish_write`.
+struct FinishedWrite {
+    path: PathBuf,
+    encoding: FileEncoding,
+    then_exit: bool,
+    saved_version: u64,
+    result: Result<(), notepad_core::FileError>,
+}
+
 impl NotepadApp {
     pub fn new(
         window: &mut Window,
@@ -202,10 +237,35 @@ impl NotepadApp {
             let __h = (editor.read(cx)).focus_handle.clone();
             window.focus(&__h, cx)
         };
-        // Re-render (title/status/menus) whenever the document changes.
+        // Re-render the window chrome (title/status/menus/scroll bars)
+        // only when something it shows actually changed. The editor is a
+        // child view and repaints itself on its own notifies, so the
+        // 530ms caret blink no longer rebuilds the whole window.
         cx.observe(&editor, |this: &mut Self, editor, cx| {
-            this.modified_flag = editor.read(cx).version != this.clean_version;
-            cx.notify();
+            let (snapshot, modified) = {
+                let ed = editor.read(cx);
+                let (line, col) = ed.caret_line_col();
+                (
+                    (
+                        ed.version,
+                        line,
+                        col,
+                        ed.has_selection(),
+                        ed.can_undo(),
+                        ed.has_text(),
+                        ed.top_line(),
+                        ed.line_count(),
+                        ed.scroll_left(),
+                        ed.max_line_width(),
+                    ),
+                    ed.version != this.clean_version,
+                )
+            };
+            this.modified_flag = modified;
+            if snapshot != this.chrome_snapshot {
+                this.chrome_snapshot = snapshot;
+                cx.notify();
+            }
         })
         .detach();
         Self {
@@ -235,6 +295,11 @@ impl NotepadApp {
             drag_hscrollbar: None,
             combo: None,
             pending_after_save: None,
+            chrome_snapshot: (0, 0, 0, false, false, false, 0, 0, px(0.0), px(0.0)),
+            io_generation: 0,
+            save_generation: 0,
+            finished_save_generation: 0,
+            write_tail: None,
         }
     }
 
@@ -258,6 +323,9 @@ impl NotepadApp {
     }
 
     pub(crate) fn persist(&mut self) {
+        // Deliberately synchronous: the settings file is tiny, and saving
+        // in call order matters — a queued background save could let an
+        // older snapshot win the rename over a newer one.
         let _ = self.settings_repo.save(&self.settings);
     }
 
@@ -379,6 +447,12 @@ impl NotepadApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Whatever document this replaces, a background open still in
+        // flight for the old one must not land on top of it.
+        self.io_generation += 1;
+        // A continuation queued for the replaced document must not run
+        // against the new one if its save completes late.
+        self.pending_after_save = None;
         self.editor
             .update(cx, |ed, cx| ed.set_document(text.clone(), cx));
         self.path = path;
@@ -386,9 +460,9 @@ impl NotepadApp {
         self.clean_version = self.editor_version(cx);
         self.modified_flag = false;
         self.sync_title(window);
-        // In Windows XP Notepad, a file starting with ".LOG" on the first line
+        // In Windows XP Notepad, a file whose first line is exactly ".LOG"
         // automatically appends the current time and date when opened.
-        if text.starts_with(".LOG") {
+        if starts_with_log(&text) {
             let stamp = format!(
                 "\n{}\n",
                 notepad_core::format_time_date(&notepad_storage::now_local())
@@ -468,6 +542,9 @@ impl NotepadApp {
     }
 
     /// Opens a file directly (command line, drag and drop, Open dialog).
+    /// The read/decode runs on a background executor so a large file on a
+    /// slow filesystem cannot freeze the window; the result is applied
+    /// only if no newer document replaced this one meanwhile.
     pub fn open_path(
         &mut self,
         path: PathBuf,
@@ -475,7 +552,32 @@ impl NotepadApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        match self.documents.read(&path, encoding) {
+        self.io_generation += 1;
+        let generation = self.io_generation;
+        let documents = self.documents.clone();
+        let read_path = path.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { documents.read(&read_path, encoding) })
+                .await;
+            let _ = this.update_in(cx, |view, window, cx| {
+                if view.io_generation == generation {
+                    view.finish_open(path, result, window, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn finish_open(
+        &mut self,
+        path: PathBuf,
+        result: Result<notepad_core::TextFile, notepad_core::FileError>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match result {
             Ok(file) => {
                 let chars = file.text.chars().count();
                 if chars > LARGE_DOCUMENT_CHARACTERS {
@@ -557,7 +659,7 @@ impl NotepadApp {
         } else {
             String::new()
         };
-        let mut dialog = FileDialogState {
+        let dialog = FileDialogState {
             save,
             directory: dir,
             entries: Vec::new(),
@@ -576,7 +678,8 @@ impl NotepadApp {
             then_exit,
             list_scroll: 0,
         };
-        self.refresh_file_list(&mut dialog);
+        // The listing fills in from the background once the dialog shows
+        // (see refresh_file_list_async); a slow folder must not freeze it.
         let modal = Modal::FileDialog(dialog);
         if let Modal::FileDialog(d) = &modal {
             let input = d.name_box.clone();
@@ -588,13 +691,42 @@ impl NotepadApp {
         modal
     }
 
-    pub(crate) fn refresh_file_list(&self, dialog: &mut FileDialogState) {
+    /// Lists the open file dialog's folder on a background executor and
+    /// applies the result if the dialog is still showing that folder.
+    pub(crate) fn refresh_file_list_async(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(Modal::FileDialog(dialog)) = &self.modal else {
+            return;
+        };
+        let directory = dialog.directory.clone();
         let filter = if dialog.filter_index == 0 {
             FileTypeFilter::text_documents()
         } else {
             FileTypeFilter::all_files()
         };
-        match self.file_system.list_directory(&dialog.directory, &filter) {
+        let file_system = self.file_system.clone();
+        let list_dir = directory.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { file_system.list_directory(&list_dir, &filter) })
+                .await;
+            let _ = this.update_in(cx, |view, _window, cx| {
+                if let Some(Modal::FileDialog(dialog)) = &mut view.modal {
+                    if dialog.directory == directory {
+                        Self::apply_file_list(dialog, result);
+                        cx.notify();
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn apply_file_list(
+        dialog: &mut FileDialogState,
+        result: Result<Vec<DirectoryEntry>, notepad_core::FileError>,
+    ) {
+        match result {
             Ok(entries) => {
                 dialog.entries = entries;
                 dialog.error = None;
@@ -616,6 +748,7 @@ impl NotepadApp {
     pub(crate) fn open_file_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let modal = self.make_file_dialog(false, false, cx);
         self.show_modal(modal, window, cx);
+        self.refresh_file_list_async(window, cx);
     }
 
     /// File > Save. Returns via dialogs when a path or a warning is needed.
@@ -639,6 +772,7 @@ impl NotepadApp {
             });
         }
         self.show_modal(modal, window, cx);
+        self.refresh_file_list_async(window, cx);
     }
 
     pub(crate) fn write_to(
@@ -676,9 +810,63 @@ impl NotepadApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The write runs in the background (temp file + fsync + rename can
+        // block for a while on a slow disk). `saved_version` pins which
+        // document state these bytes represent, so typing during the save
+        // still leaves the document marked modified afterwards. Saves are
+        // chained: each awaits the previous save before writing, because
+        // the background executor is multi-threaded and two unchained
+        // writes could rename over each other out of order, leaving stale
+        // text on disk while the UI believes the newer save landed.
         let text = self.editor.read(cx).text().to_string();
         let saved_version = self.editor_version(cx);
-        match self.documents.write(&path, &text, encoding) {
+        let io_generation = self.io_generation;
+        self.save_generation += 1;
+        let generation = self.save_generation;
+        let documents = self.documents.clone();
+        let write_path = path.clone();
+        let previous = self.write_tail.take();
+        self.write_tail = Some(cx.spawn_in(window, async move |this, cx| {
+            if let Some(previous) = previous {
+                previous.await;
+            }
+            let result = cx
+                .background_executor()
+                .spawn(async move { documents.write(&write_path, &text, encoding) })
+                .await;
+            let _ = this.update_in(cx, |view, window, cx| {
+                if generation > view.finished_save_generation {
+                    view.finished_save_generation = generation;
+                    // A save for a since-replaced document has landed on
+                    // disk, but path/clean state, continuations and exit
+                    // now belong to the new document: apply nothing.
+                    if view.io_generation == io_generation {
+                        view.finish_write(
+                            FinishedWrite {
+                                path,
+                                encoding,
+                                then_exit,
+                                saved_version,
+                                result,
+                            },
+                            window,
+                            cx,
+                        );
+                    }
+                }
+            });
+        }));
+    }
+
+    fn finish_write(&mut self, done: FinishedWrite, window: &mut Window, cx: &mut Context<Self>) {
+        let FinishedWrite {
+            path,
+            encoding,
+            then_exit,
+            saved_version,
+            result,
+        } = done;
+        match result {
             Ok(()) => {
                 if let Some(dir) = path.parent() {
                     self.settings.last_directory = dir.to_string_lossy().to_string();
@@ -730,18 +918,32 @@ impl NotepadApp {
     }
 
     pub fn print_document(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Building the PDF and handing it to a viewer happens off the
+        // foreground so printing a large document cannot freeze the window.
         let text = self.editor.read(cx).text().to_string();
         let name = self.file_name();
-        if notepad_storage::print_document(&text, &name, &self.settings.page_setup).is_err() {
-            self.message(
-                "Notepad cannot print the document.",
-                MessageIcon::ErrorIcon,
-                vec![Choice::Ok],
-                AfterMessage::Nothing,
-                window,
-                cx,
-            );
-        }
+        let setup = self.settings.page_setup.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let failed = cx
+                .background_executor()
+                .spawn(
+                    async move { notepad_storage::print_document(&text, &name, &setup).is_err() },
+                )
+                .await;
+            if failed {
+                let _ = this.update_in(cx, |view, window, cx| {
+                    view.message(
+                        "Notepad cannot print the document.",
+                        MessageIcon::ErrorIcon,
+                        vec![Choice::Ok],
+                        AfterMessage::Nothing,
+                        window,
+                        cx,
+                    );
+                });
+            }
+        })
+        .detach();
     }
 
     pub fn request_exit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -871,6 +1073,16 @@ impl NotepadApp {
             return;
         };
         let typed = dialog.name_box.read(cx).text();
+        // A list selection carries the entry's exact path: rebuilding it
+        // from the (lossy) display name cannot open non-UTF-8 files. The
+        // name box is filled from that display name on click, so it counts
+        // as the selection whenever the text is empty or still matches it.
+        let selected_path = match dialog.selected.and_then(|i| dialog.entries.get(i)) {
+            Some(entry) if typed.trim().is_empty() || typed.trim() == entry.name.as_str() => {
+                Some(entry.path.clone())
+            }
+            _ => None,
+        };
         let name = if !typed.trim().is_empty() {
             typed.trim().to_string()
         } else if let Some(i) = dialog.selected {
@@ -887,7 +1099,9 @@ impl NotepadApp {
             window.play_system_bell();
             return;
         }
-        let candidate = if PathBuf::from(&name).is_absolute() {
+        let candidate = if let Some(path) = selected_path {
+            path
+        } else if PathBuf::from(&name).is_absolute() {
             PathBuf::from(&name)
         } else {
             dialog.directory.join(&name)
@@ -895,8 +1109,12 @@ impl NotepadApp {
         if self.file_system.directory_exists(&candidate) {
             let mut dialog = dialog;
             dialog.directory = candidate;
-            self.refresh_file_list(&mut dialog);
+            dialog.entries = Vec::new();
+            dialog.error = None;
+            dialog.selected = None;
+            dialog.list_scroll = 0;
             self.modal = Some(Modal::FileDialog(dialog));
+            self.refresh_file_list_async(window, cx);
             cx.notify();
             return;
         }
@@ -1018,13 +1236,15 @@ impl NotepadApp {
             return false;
         }
         self.last_search = options.clone();
-        let (full, sel_start, sel_end) = {
+        // Search the borrowed text in place; the old code cloned the whole
+        // document for every Find Next.
+        let found = {
             let ed = self.editor.read(cx);
-            let (s, e) = ed.selection_chars();
-            (ed.text().to_string(), s, e)
+            let (sel_start, sel_end) = ed.selection_chars();
+            let from = if options.forward { sel_end } else { sel_start };
+            notepad_core::find(ed.text(), &options, from)
         };
-        let from = if options.forward { sel_end } else { sel_start };
-        match notepad_core::find(&full, &options, from) {
+        match found {
             Some(found) => {
                 self.editor.update(cx, |ed, cx| {
                     ed.select_range_chars(found.start, found.end, cx)
@@ -1091,8 +1311,10 @@ impl NotepadApp {
             .map(|p| p.replace_box.read(cx).text())
             .unwrap_or_default();
         self.last_search = options.clone();
-        let full = self.editor.read(cx).text().to_string();
-        let result = notepad_core::replace_all(&full, &options, &replacement);
+        let result = {
+            let ed = self.editor.read(cx);
+            notepad_core::replace_all(ed.text(), &options, &replacement)
+        };
         if result.count == 0 {
             self.say_cannot_find(&options.query, window, cx);
             return;
@@ -1222,36 +1444,27 @@ impl NotepadApp {
         }
     }
 
-    pub(crate) fn refresh_current_file_list(&mut self) {
-        // Take the dialog out to satisfy the borrow checker, refresh, put it back.
-        if let Some(crate::app::Modal::FileDialog(mut d)) = self.modal.take() {
-            let filter = if d.filter_index == 0 {
-                notepad_core::FileTypeFilter::text_documents()
-            } else {
-                notepad_core::FileTypeFilter::all_files()
-            };
-            match self.file_system.list_directory(&d.directory, &filter) {
-                Ok(entries) => {
-                    d.entries = entries;
-                    d.error = None;
-                }
-                Err(e) => {
-                    d.entries = Vec::new();
-                    let reason = e.describe();
-                    d.error = Some(if reason.is_empty() {
-                        "This folder cannot be opened.".to_string()
-                    } else {
-                        format!("This folder cannot be opened. {reason}.")
-                    });
-                }
-            }
-            d.selected = None;
-            d.list_scroll = 0;
-            self.modal = Some(crate::app::Modal::FileDialog(d));
-        }
-    }
-
     pub fn modified_text(&self, entry: &DirectoryEntry) -> String {
         format_modified(&notepad_storage::local_from_unix(entry.modified_unix))
+    }
+}
+
+/// True when the document's first line is exactly `.LOG` (XP appends the
+/// time and date then). A mere prefix — `.LOGFILE` — must not trigger it.
+fn starts_with_log(text: &str) -> bool {
+    text.lines().next() == Some(".LOG")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::starts_with_log;
+
+    #[test]
+    fn log_marker_needs_the_whole_first_line() {
+        assert!(starts_with_log(".LOG\n"));
+        assert!(starts_with_log(".LOG"));
+        assert!(!starts_with_log(".LOGFILE\n"));
+        assert!(!starts_with_log(" .LOG\n"));
+        assert!(!starts_with_log(""));
     }
 }
