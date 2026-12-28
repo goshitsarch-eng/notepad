@@ -3047,13 +3047,10 @@ checksum = "0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8"
 name = "notepad-app"
 version = "0.2.0"
 dependencies = [
- "anyhow",
  "gpui",
  "gpui_platform",
  "notepad-core",
  "notepad-storage",
- "serde",
- "serde_json",
  "unicode-segmentation",
 ]
 
@@ -3069,10 +3066,8 @@ dependencies = [
 name = "notepad-storage"
 version = "0.2.0"
 dependencies = [
- "anyhow",
  "libc",
  "notepad-core",
- "serde",
  "serde_json",
  "time",
 ]
