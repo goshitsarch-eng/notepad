@@ -8,6 +8,24 @@ dialogs and the status bar are drawn by the engine, as one native binary.
 Linux (x86-64 and arm64), Windows (x64 and arm64) and macOS (universal x86-64 + Apple Silicon).
 Known differences from the Flutter version and from XP are listed below.
 
+## Rust + GPUI build (migration in progress)
+
+Branch `rust-gpui-migration` carries a Rust (1.101.0) + GPUI (0.3.0) port in `crates/`
+(`notepad-core`, `notepad-storage`, `notepad-app`). It reads and writes the same files and
+`settings.json` as this Godot build, so both can be used interchangeably. The migration record —
+technology baseline, feature parity matrix, known limitations and acceptance report — is in
+[`docs/migration/`](docs/migration/); its current verdict is **INCOMPLETE** (see the acceptance
+report before treating it as a replacement).
+
+```sh
+cargo test --workspace            # domain/storage/CLI tests
+cargo run -p notepad-app          # the app (add `-- notes.txt`, or `-- /P notes.txt` to print)
+packaging/rust/build-linux-tarball.sh
+```
+
+Linux needs a C compiler and headers for fontconfig, freetype, Wayland, Vulkan,
+libxkbcommon/libxcb/libdrm/GBM (see `docs/migration/technology-baseline.md`).
+
 ## Screenshots
 
 Light mode:

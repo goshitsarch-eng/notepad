@@ -23,3 +23,6 @@ export_credentials.cfg
 *.obj
 .sconsign*.dblite
 native/godot-cpp/gen/
+
+# Rust
+/target/
