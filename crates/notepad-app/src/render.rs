@@ -98,8 +98,8 @@ impl NotepadApp {
     ) -> gpui::Div {
         let mut popup = div()
             .absolute()
-            .left(left)
-            .top(theme.s(Metrics::MENU_BAR_HEIGHT))
+            .left(left + theme.s(Metrics::FRAME))
+            .top(theme.s(Metrics::CAPTION_HEIGHT + Metrics::MENU_BAR_HEIGHT))
             .bg(theme.face())
             .border_1()
             .border_color(theme.menu_border())
@@ -412,6 +412,222 @@ impl NotepadApp {
     }
 }
 
+impl NotepadApp {
+    /// The Luna window frame: caption bar with icon/title/buttons plus resize
+    /// borders, drawn as client-side decorations like the original. Dragging
+    /// uses the compositor move/resize requests GPUI exposes.
+    fn frame_wrap(
+        &self,
+        content: gpui::Div,
+        active: bool,
+        maximized: bool,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let frame = if maximized { 0.0 } else { Metrics::FRAME };
+        let edge = |id: &'static str, resize: gpui::ResizeEdge, cx: &mut Context<Self>| {
+            div().id(id).on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |_this, _e, window, _cx| {
+                    window.start_window_resize(resize);
+                }),
+            )
+        };
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .bg(theme.frame_color(active))
+            .child(self.caption_bar(active, maximized, theme, cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .flex_1()
+                    .child(
+                        edge("frame-left", gpui::ResizeEdge::Left, cx)
+                            .w(theme.s(frame))
+                            .h_full()
+                            .cursor_ew_resize(),
+                    )
+                    .child(content)
+                    .child(
+                        edge("frame-right", gpui::ResizeEdge::Right, cx)
+                            .w(theme.s(frame))
+                            .h_full()
+                            .cursor_ew_resize(),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .h(theme.s(frame))
+                    .child(
+                        edge("frame-bl", gpui::ResizeEdge::BottomLeft, cx)
+                            .w(theme.s(12.0))
+                            .h_full()
+                            .cursor_nesw_resize(),
+                    )
+                    .child(
+                        edge("frame-bottom", gpui::ResizeEdge::Bottom, cx)
+                            .flex_1()
+                            .h_full()
+                            .cursor_ns_resize(),
+                    )
+                    .child(
+                        edge("frame-br", gpui::ResizeEdge::BottomRight, cx)
+                            .w(theme.s(12.0))
+                            .h_full()
+                            .cursor_nwse_resize(),
+                    ),
+            )
+    }
+
+    fn caption_button(
+        &self,
+        id: &'static str,
+        glyph: &'static str,
+        label: &'static str,
+        close: bool,
+        theme: Theme,
+        cx: &mut Context<Self>,
+        action: fn(&mut Self, &mut Window, &mut Context<Self>),
+    ) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(id)
+            .role(Role::Button)
+            .aria_label(label.to_string())
+            .w(theme.s(Metrics::CAPTION_BUTTON + 7.0))
+            .h(theme.s(Metrics::CAPTION_BUTTON))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(theme.s(Metrics::RADIUS + 1.0))
+            .border_1()
+            .border_color(gpui::white())
+            .bg(if close {
+                theme.close_button()
+            } else {
+                theme.caption_active()
+            })
+            .hover(|d| {
+                d.bg(if close {
+                    theme.close_button_hover()
+                } else {
+                    theme.caption_hover()
+                })
+            })
+            .text_size(theme.s(12.0))
+            .font_weight(gpui::FontWeight::BOLD)
+            .text_color(gpui::white())
+            .cursor_pointer()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _e, window, cx| action(this, window, cx)),
+            )
+            .child(glyph.to_string())
+    }
+
+    fn caption_bar(
+        &self,
+        active: bool,
+        maximized: bool,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let title = self.window_title();
+        let max_glyph = if maximized { "❐" } else { "▢" };
+        div()
+            .id("caption")
+            .h(theme.s(Metrics::CAPTION_HEIGHT))
+            .w_full()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(theme.s(4.0))
+            .px(theme.s(6.0))
+            .bg(gpui::linear_gradient(
+                180.0,
+                gpui::linear_color_stop(theme.caption_gradient_top(active), 0.0),
+                gpui::linear_color_stop(theme.caption_gradient_bottom(active), 1.0),
+            ))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|_this, e: &gpui::MouseDownEvent, window, _cx| {
+                    if e.click_count >= 2 {
+                        window.zoom_window();
+                    } else {
+                        window.start_window_move();
+                    }
+                }),
+            )
+            .child(
+                // Miniature notepad icon; clicking opens the window menu.
+                div()
+                    .id("caption-icon")
+                    .role(Role::Button)
+                    .aria_label("Window menu".to_string())
+                    .w(theme.s(16.0))
+                    .h(theme.s(16.0))
+                    .bg(gpui::white())
+                    .border_1()
+                    .border_color(theme.caption_pressed())
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .px(theme.s(2.0))
+                    .gap(theme.s(2.0))
+                    .cursor_pointer()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|_this, e: &gpui::MouseDownEvent, window, _cx| {
+                            window.show_window_menu(e.position);
+                        }),
+                    )
+                    .child(div().h(px(1.5)).bg(theme.caption_active()))
+                    .child(div().h(px(1.5)).bg(theme.caption_active()))
+                    .child(div().h(px(1.5)).bg(theme.caption_active())),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .text_size(theme.s(13.0))
+                    .font_family("Franklin Gothic Medium")
+                    .font_weight(gpui::FontWeight::BOLD)
+                    .text_color(theme.title_text(active))
+                    .child(title),
+            )
+            .child(self.caption_button(
+                "cap-min",
+                "—",
+                "Minimize",
+                false,
+                theme,
+                cx,
+                |_t, w, _cx| {
+                    w.minimize_window();
+                },
+            ))
+            .child(self.caption_button(
+                "cap-max",
+                max_glyph,
+                "Maximize",
+                false,
+                theme,
+                cx,
+                |_t, w, _cx| {
+                    w.zoom_window();
+                },
+            ))
+            .child(
+                self.caption_button("cap-close", "✕", "Close", true, theme, cx, |t, w, cx| {
+                    t.request_exit(w, cx);
+                }),
+            )
+    }
+}
+
 impl gpui::Render for NotepadApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = self.theme;
@@ -530,7 +746,7 @@ impl gpui::Render for NotepadApp {
         let mut column = div()
             .flex()
             .flex_col()
-            .size_full()
+            .flex_1()
             .bg(theme.face())
             .child(menu_bar)
             .child(
@@ -655,6 +871,9 @@ impl gpui::Render for NotepadApp {
                     this.editor.update(cx, |ed, cx| ed.undo(w, cx))
                 }
             }))
+            .on_action(cx.listener(|this, _: &WindowMenuKey, w, _cx| {
+                w.show_window_menu(gpui::point(px(8.0), this.theme.s(Metrics::CAPTION_HEIGHT)));
+            }))
             .on_action(cx.listener(|this, _: &ContextMenuKey, _w, cx| {
                 if !this.modal_active() {
                     this.refresh_clipboard(cx);
@@ -720,7 +939,13 @@ impl gpui::Render for NotepadApp {
             .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, w, cx| {
                 this.on_files_dropped(paths.paths().to_vec(), w, cx);
             }))
-            .child(column);
+            .child(self.frame_wrap(
+                column,
+                window.is_window_active(),
+                window.is_maximized(),
+                theme,
+                cx,
+            ));
 
         if let Some(open) = open_menu {
             // Click-away layer under the popup.

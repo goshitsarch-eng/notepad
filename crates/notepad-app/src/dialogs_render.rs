@@ -160,7 +160,7 @@ impl NotepadApp {
         body = body.child(buttons);
         div()
             .absolute()
-            .top(theme.s(Metrics::MENU_BAR_HEIGHT + 8.0))
+            .top(theme.s(Metrics::CAPTION_HEIGHT + Metrics::MENU_BAR_HEIGHT + 8.0))
             .right(px(24.0))
             .child(widgets::dialog_frame(title, 380.0, theme).child(body))
     }

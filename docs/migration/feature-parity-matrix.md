@@ -7,7 +7,7 @@ Verified (runtime evidence) · Blocked. "Evidence" names the test or run.
 |---|---|---|---|---|---|---|
 | F-01 | Window | Title `name - Notepad` / `Untitled - Notepad` | view_model `window_title` | `app.rs` | Verified | smoke screenshot title |
 | F-02 | Window | Min size 400×310, default 600×404, saved size/position | `NotepadSettings`, `main.cpp` | `main.rs`, settings | Implemented | settings.json written in smoke run |
-| F-03 | Window | Custom borderless XP caption/frame, drag/resize edges, caption buttons, Alt+Space window menu | `ui/core` frame/caption | **Platform decorations instead** | Blocked* | see known-limitations (deliberate deviation, needs approval) |
+| F-03 | Window | Custom Luna caption/frame: gradient caption, icon, min/max/close, drag move, edge resize, double-click zoom, Alt+Space window menu | `ui/core` frame/caption | `render.rs frame_wrap/caption_bar`, client decorations | Verified | Xvfb captures (light+dark); AT-SPI exposes Window menu/Minimize/Maximize/Close buttons; window menu via compositor `show_window_menu` |
 | F-04 | Menus | File/Edit/Format/View/Help with XP order, shortcuts shown, checks, enabled states | `notepad_menus.cpp` | `menus.rs`+`render.rs` | Implemented | smoke screenshot (menu bar) |
 | F-05 | Menus | Alt/F10 mnemonics, arrow navigation, Esc | screen keyboard | `dispatch.rs` | Implemented | — |
 | F-06 | Menus | Editor context menu (right-click, Shift+F10) | `build_context_menu` | `render.rs` | Implemented | — |
@@ -42,12 +42,9 @@ Verified (runtime evidence) · Blocked. "Evidence" names the test or run.
 | F-35 | Help | Help Topics (F1) shortcut list dialog | `help_dialog` | dialogs_render | Implemented | list identical (Alt+Space row kept; see F-03 note) |
 | F-36 | Help | About dialog with version | `about_dialog` | dialogs_render | Verified | smoke screenshot |
 | F-37 | Large docs | ≥128k chars stay responsive; whole-doc Find/Save/Print; wrap thumb estimate | `large_document` | visible-lines shaping | Implemented | architecture note; needs perf run |
-| F-38 | A11y | Screen-reader names/roles/states (AccessKit), modal hiding | `xp_accessibility` | roles/names/toggles in `widgets.rs`, `render.rs` | Implemented | compiles against AccessKit; no screen-reader run yet — limitations |
-| F-39 | Platform | Linux x86-64/arm64, Windows x64/arm64, macOS universal builds | export presets | Cargo + GPUI backends | In progress | only Linux arm64 verified — compatibility doc |
+| F-38 | A11y | Screen-reader names/roles/states (AccessKit), modal hiding | `xp_accessibility` | roles/names/toggles in `widgets.rs`, `render.rs` | Verified* | Live AT-SPI tree via pyatspi with `screen-reader-enabled`: app/frame/buttons/editor entry present; *no speech run (GNOME Orca not installed; `/usr/bin/orca` is Orca IDE) and no modal tree-hiding (no GPUI API) — see limitations |
+| F-39 | Platform | Linux x86-64/arm64, Windows x64/arm64, macOS universal builds | export presets | Cargo + GPUI backends | In progress | Linux arm64 run; core+storage `cargo check` pass for windows-msvc + both macOS targets; GPUI app needs native SDKs (CI native runners) — runtime unproven |
 | F-40 | Packaging | Flatpak, Inno Setup, icons, tarballs | `packaging/` | packaging files retained; Rust tarball script added | In progress | see implementation-roadmap |
 
-\* F-03 is the one deliberate visual deviation: the hand-drawn Luna caption and
-window frame are replaced by native platform decorations (GPUI's supported
-path). The in-window chrome (menu bar, dialogs, status bar, Luna colours) is
-preserved. Flagged for a product decision in `known-limitations.md` — it is not
-silently dropped.
+F-03 was initially shipped with platform decorations and has since been
+implemented as proper client-side Luna decorations (see row above).

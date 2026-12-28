@@ -60,5 +60,6 @@ actions!(
         TabKey,
         EscapeKey,
         ContextMenuKey,
+        WindowMenuKey,
     ]
 );

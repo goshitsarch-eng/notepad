@@ -36,11 +36,16 @@ behaviour was verified by running the app (below). This gap is tracked in
   `lastDirectory` updated to the opened file's folder.
 - `xp-notepad /P file` (headless): exit 0, valid 1-page PDF 1.4 written to
   `~/.cache/xp_notepad/print/`, opened by the system viewer (Papers).
-- Interactive items not yet exercised by automation: typing/selection via
-  synthetic input (no ydotool/xdotool in this environment), dialogs other
-  than About, drag-and-drop, dark-mode screenshot pair, resize matrix.
-  They are implemented and compile-verified only — listed as *Implemented*,
-  not *Verified*, in the parity matrix.
+- Resize/scale matrix on an isolated Xvfb display (X11 backend): minimum
+  400×310, 800×600, and `uiScale` 1.5 captures inspected pixel-by-pixel —
+  caption, menus, editor and scroll bars intact at every size (the
+  1920×1080 case exceeds the 1280×900 virtual screen and was clipped by
+  the harness, not the app). Light and dark Luna captions both captured.
+- Accessibility: with `screen-reader-enabled` on, pyatspi shows the live
+  AT-SPI tree — `xp-notepad` application, titled frame, caption buttons
+  (Window menu, Minimize, Maximize, Close) and the "Text editor" entry.
+- Still not exercised: synthetic typing (no input-injection tool here),
+  drag-and-drop, a speech screen-reader run, Windows/macOS anything.
 
 ## Gates
 

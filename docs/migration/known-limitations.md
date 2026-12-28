@@ -3,20 +3,22 @@
 Deliberate deviations and unfinished areas. Nothing here is hidden behind a
 "complete" claim — see also the parity matrix.
 
-1. **Window frame.** The original draws its own Luna caption (icon, gradient,
-   minimize/maximize/close buttons), borderless frame with edge resizing and
-   an Alt+Space window menu. The Rust build uses **native platform
-   decorations**. In-window Luna styling (menus, dialogs, status bar, colours)
-   is preserved. Restoring the custom frame on GPUI (client-side decorations)
-   is possible future work; it needs a product decision because platform
-   decorations are the accessible, expected behaviour on modern desktops.
-   The Help dialog still lists `Alt+Space` (handled by the window manager).
-2. **Accessibility semantics.** Controls now carry AccessKit roles, names
-   and toggle states (buttons, check/radio, combos, menu items, text fields
-   with their dialog labels, the editor as a multiline text input). Still
-   missing versus the original: hiding the window behind modal dialogs in
-   the a11y tree, list/scrollbar semantics, and any live screen-reader run
-   (the original has the same untested caveat). Do not claim compliance.
+1. **Window frame.** The Luna caption and frame are now drawn by the app as
+   client-side decorations: gradient caption (active/inactive), icon,
+   minimize/maximize/close, compositor drag-move and edge/corner resize,
+   double-click zoom, borders hidden while maximized. Differences from the
+   original: the caption gradient is two-stop (GPUI gradients), the icon is
+   a drawn miniature rather than the original texture, and Alt+Space/icon
+   opens the **compositor's** window menu instead of a hand-drawn XP system
+   menu. Drag/resize depend on compositor support for move/resize requests.
+2. **Accessibility semantics.** Controls carry AccessKit roles, names and
+   toggle states, verified against the live AT-SPI tree with pyatspi
+   (application → frame → Window menu/Minimize/Maximize/Close buttons →
+   "Text editor" entry). Still missing: a speech run with a real screen
+   reader (GNOME Orca is not installed here; `/usr/bin/orca` is Orca IDE),
+   hiding the window behind modal dialogs in the a11y tree (GPUI exposes
+   no aria-hidden equivalent), and list/scrollbar semantics. Do not claim
+   compliance.
 3. **`uiScale` override.** Applied as a content scale through the theme
    metrics (GPUI cannot override the display scale factor outside tests),
    verified visually at 2.0×. Restored positions are clamped into the

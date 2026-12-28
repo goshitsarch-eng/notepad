@@ -26,6 +26,8 @@ jobs:
       - run: cargo build --workspace --release
 
   check-other-platforms:
+    # GPUI's build scripts need the native SDKs (Metal, Windows SDK), so the
+    # app itself is checked on native runners rather than cross-compiled.
     strategy:
       matrix:
         os: [windows-latest, macos-latest]
@@ -33,5 +35,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo check -p notepad-core -p notepad-storage
+      - run: cargo check --workspace --all-targets
       - run: cargo test -p notepad-core -p notepad-storage

@@ -115,6 +115,7 @@ fn bind_keys(cx: &mut App) {
         KeyBinding::new("tab", TabKey, None),
         KeyBinding::new("escape", EscapeKey, None),
         KeyBinding::new("shift-f10", ContextMenuKey, None),
+        KeyBinding::new("alt-space", WindowMenuKey, None),
     ]);
 }
 
@@ -204,8 +205,11 @@ fn main() {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
                     title: Some("Untitled - Notepad".into()),
+                    // The Luna caption is drawn by the app (client decorations).
+                    appears_transparent: true,
                     ..Default::default()
                 }),
+                window_decorations: Some(gpui::WindowDecorations::Client),
                 window_min_size: Some(size(
                     px(NotepadSettings::MINIMUM_WINDOW_WIDTH as f32),
                     px(NotepadSettings::MINIMUM_WINDOW_HEIGHT as f32),

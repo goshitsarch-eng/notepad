@@ -12,14 +12,19 @@ data migration was needed or performed.
 ## Feature parity
 
 40 features inventoried (F-01…F-40 in `feature-parity-matrix.md`):
-**38 implemented or better**. Since the first report: `uiScale` is applied
+**39 implemented or better**. Since the first report: `uiScale` is applied
 as a content scale (verified at 2.0×), restored positions are clamped,
 controls carry AccessKit roles/names/states, and startup/RAM/large-file
 measurements are recorded. Outstanding:
 
-- F-03 custom Luna window frame — replaced by platform decorations (decision pending)
-- F-38 live screen-reader verification + modal a11y-tree hiding
-- F-39/F-40 non-Linux runtime + full packaging verification — CI added, runs pending (no Windows/macOS host in this environment)
+- F-03: custom Luna frame **implemented and verified** (client decorations);
+  residual deltas are the two-stop gradient, drawn icon, and the
+  compositor's window menu in place of a hand-drawn system menu
+- F-38: AT-SPI tree verified live; a speech run still needs GNOME Orca
+  (not installed) and modal tree-hiding has no GPUI API
+- F-39/F-40: non-Linux runtime + packaging — core/storage compile for
+  Windows/macOS targets; the GPUI app needs native SDKs, so its checks run
+  on CI's native runners and runtime needs hardware this environment lacks
 
 ## Performance comparison
 
@@ -60,9 +65,10 @@ was introduced.
 
 ## Final verdict
 
-**INCOMPLETE** — the application is functional, data-compatible, and its
-core workflows are verified, but acceptance criteria remain open that this
-environment cannot close: runtime verification on Windows/macOS hardware, a
-live screen-reader pass, the scripted resize matrix, and the window-frame
-product decision. It must not replace the original in production until
-those close.
+**INCOMPLETE** — narrower than before: the frame, resize/scale matrix and
+accessibility tree are now verified, and what remains genuinely requires
+resources outside this environment (Windows/macOS machines or CI runners
+with native SDKs, and a GNOME Orca installation for a speech pass). On
+Linux the build has no known functional gaps versus the original; the
+COMPLETE verdict waits on those external verifications, and claiming it
+without them would be unsupported.

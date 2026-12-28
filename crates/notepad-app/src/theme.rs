@@ -103,6 +103,53 @@ impl Theme {
     pub fn scrim(&self) -> Hsla {
         rgba(0x00000033).into()
     }
+    // Window frame / caption (Luna), from XpColors.
+    pub fn caption_active(&self) -> Hsla {
+        pick(self.dark, 0x0050EE, 0x2A5C96)
+    }
+    pub fn caption_inactive(&self) -> Hsla {
+        pick(self.dark, 0x7A96DF, 0x3A4250)
+    }
+    pub fn caption_hover(&self) -> Hsla {
+        pick(self.dark, 0x3F7DF6, 0x3A6FB0)
+    }
+    pub fn caption_pressed(&self) -> Hsla {
+        pick(self.dark, 0x003DD7, 0x1B3354)
+    }
+    pub fn caption_gradient_top(&self, active: bool) -> Hsla {
+        if active {
+            pick(self.dark, 0x0997FF, 0x3D6EA8)
+        } else {
+            pick(self.dark, 0xA6B9E6, 0x4B5563)
+        }
+    }
+    pub fn caption_gradient_bottom(&self, active: bool) -> Hsla {
+        if active {
+            pick(self.dark, 0x003DD7, 0x16345A)
+        } else {
+            pick(self.dark, 0x7A96DF, 0x3A4250)
+        }
+    }
+    pub fn close_button(&self) -> Hsla {
+        rgb(0xD3552F).into()
+    }
+    pub fn close_button_hover(&self) -> Hsla {
+        rgb(0xE8704C).into()
+    }
+    pub fn title_text(&self, active: bool) -> Hsla {
+        if active {
+            rgb(0xFFFFFF).into()
+        } else {
+            pick(self.dark, 0xD8E4F8, 0xB9C2CF)
+        }
+    }
+    pub fn frame_color(&self, active: bool) -> Hsla {
+        if active {
+            self.caption_active()
+        } else {
+            self.caption_inactive()
+        }
+    }
 }
 
 /// Sizes measured from Luna Notepad at 96 DPI, in unscaled logical pixels.
@@ -110,7 +157,10 @@ impl Theme {
 pub struct Metrics;
 
 impl Metrics {
-    pub const MENU_BAR_HEIGHT: f32 = 21.0;
+    pub const FRAME: f32 = 4.0;
+    pub const CAPTION_HEIGHT: f32 = 30.0;
+    pub const CAPTION_BUTTON: f32 = 21.0;
+    pub const MENU_BAR_HEIGHT: f32 = 19.0;
     pub const STATUS_BAR_HEIGHT: f32 = 19.0;
     pub const SCROLLBAR: f32 = 17.0;
     pub const DIALOG_TITLE_HEIGHT: f32 = 25.0;
