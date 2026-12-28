@@ -43,6 +43,12 @@ jobs:
 
   audit:
     runs-on: ubuntu-latest
+    # audit-check publishes its result as a check run; without this it
+    # fails with "Resource not accessible by integration" even when
+    # cargo-audit itself reports no vulnerabilities.
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v4
       - uses: rustsec/audit-check@v2
