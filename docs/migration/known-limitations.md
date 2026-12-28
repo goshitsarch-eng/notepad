@@ -11,16 +11,18 @@ Deliberate deviations and unfinished areas. Nothing here is hidden behind a
    is possible future work; it needs a product decision because platform
    decorations are the accessible, expected behaviour on modern desktops.
    The Help dialog still lists `Alt+Space` (handled by the window manager).
-2. **Accessibility semantics.** The original gives every control an
-   AccessKit name/role/state and hides the window behind modal dialogs
-   (`test/ui/test_accessibility.gd`). GPUI 0.3 includes AccessKit support,
-   but the per-control descriptions are **not yet assigned** in the Rust UI.
-   No screen reader has been tried (same caveat as the original). Do not
-   claim accessibility compliance.
-3. **`uiScale` override.** The setting is still parsed, preserved and
-   round-tripped, but the manual 0.5–4.0 content-scale override is not yet
-   applied (GPUI follows the display scale). Window size/position restore
-   works; position is not yet clamped to the usable screen area.
+2. **Accessibility semantics.** Controls now carry AccessKit roles, names
+   and toggle states (buttons, check/radio, combos, menu items, text fields
+   with their dialog labels, the editor as a multiline text input). Still
+   missing versus the original: hiding the window behind modal dialogs in
+   the a11y tree, list/scrollbar semantics, and any live screen-reader run
+   (the original has the same untested caveat). Do not claim compliance.
+3. **`uiScale` override.** Applied as a content scale through the theme
+   metrics (GPUI cannot override the display scale factor outside tests),
+   verified visually at 2.0×. Restored positions are clamped into the
+   primary display's usable area, and maximized bounds are no longer
+   persisted. Small fixed pixel details inside dialogs (gaps, icon sizes)
+   do not scale, unlike Godot's uniform stretch.
 4. **Selected text colour.** Selection is drawn as a highlight quad under
    normally-coloured glyphs instead of shaping the selected run in
    highlight-text colour. Readable, but not pixel-faithful.

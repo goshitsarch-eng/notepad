@@ -38,11 +38,11 @@ Verified (runtime evidence) · Blocked. "Evidence" names the test or run.
 | F-31 | View | Status bar `Ln X, Col Y` (UTF-16 cols), hidden with wrap, menu disabled with wrap | view model | `render.rs`, core metrics | Tested | metrics tests |
 | F-32 | View | Font dialog (family/style/size lists, sample, size validation) | `font_dialog` | dialogs_render | Implemented | families/sizes identical |
 | F-33 | View | Dark Mode (View menu), persisted | `XpColors.dark` | `theme.rs` | Verified | settings.json `darkMode` in smoke run |
-| F-34 | View | UI scale override `uiScale` 0.5–4.0; HiDPI | window service | settings parsed; GPUI handles display scale | In progress | `uiScale` not yet applied as content scale — see limitations |
+| F-34 | View | UI scale override `uiScale` 0.5–4.0; HiDPI | window service | `theme.rs` scale via `Theme::s` | Verified | 2.0× screenshot (menus/editor/dialogs scaled); position clamped, maximized bounds not persisted |
 | F-35 | Help | Help Topics (F1) shortcut list dialog | `help_dialog` | dialogs_render | Implemented | list identical (Alt+Space row kept; see F-03 note) |
 | F-36 | Help | About dialog with version | `about_dialog` | dialogs_render | Verified | smoke screenshot |
 | F-37 | Large docs | ≥128k chars stay responsive; whole-doc Find/Save/Print; wrap thumb estimate | `large_document` | visible-lines shaping | Implemented | architecture note; needs perf run |
-| F-38 | A11y | Screen-reader names/roles/states (AccessKit), modal hiding | `xp_accessibility` | GPUI AccessKit (framework default only) | In progress | per-control semantics not ported — limitations |
+| F-38 | A11y | Screen-reader names/roles/states (AccessKit), modal hiding | `xp_accessibility` | roles/names/toggles in `widgets.rs`, `render.rs` | Implemented | compiles against AccessKit; no screen-reader run yet — limitations |
 | F-39 | Platform | Linux x86-64/arm64, Windows x64/arm64, macOS universal builds | export presets | Cargo + GPUI backends | In progress | only Linux arm64 verified — compatibility doc |
 | F-40 | Packaging | Flatpak, Inno Setup, icons, tarballs | `packaging/` | packaging files retained; Rust tarball script added | In progress | see implementation-roadmap |
 

@@ -16,11 +16,26 @@ fn pick(dark: bool, light: u32, dark_value: u32) -> Hsla {
 #[derive(Debug, Clone, Copy)]
 pub struct Theme {
     pub dark: bool,
+    /// Content scale from the `uiScale` setting (0.5–4.0); 1.0 follows the
+    /// display. GPUI cannot override the display scale factor outside tests,
+    /// so the app scales its own metrics — the counterpart of Godot's
+    /// `content_scale_factor`.
+    pub scale: f32,
 }
 
 impl Theme {
     pub fn new(dark: bool) -> Self {
-        Self { dark }
+        Self { dark, scale: 1.0 }
+    }
+    pub fn with_scale(dark: bool, ui_scale: f64) -> Self {
+        Self {
+            dark,
+            scale: if ui_scale > 0.0 { ui_scale as f32 } else { 1.0 },
+        }
+    }
+    /// A metric value in scaled pixels.
+    pub fn s(&self, value: f32) -> Pixels {
+        px(value * self.scale)
     }
     /// Dialog/window background ("face").
     pub fn face(&self) -> Hsla {
@@ -90,24 +105,25 @@ impl Theme {
     }
 }
 
-/// Sizes measured from Luna Notepad at 96 DPI, in logical pixels.
+/// Sizes measured from Luna Notepad at 96 DPI, in unscaled logical pixels.
+/// Apply with `Theme::s` so the `uiScale` override scales the whole UI.
 pub struct Metrics;
 
 impl Metrics {
-    pub const MENU_BAR_HEIGHT: Pixels = px(21.0);
-    pub const STATUS_BAR_HEIGHT: Pixels = px(19.0);
-    pub const SCROLLBAR: Pixels = px(17.0);
-    pub const DIALOG_TITLE_HEIGHT: Pixels = px(25.0);
-    pub const MENU_ROW_HEIGHT: Pixels = px(21.0);
-    pub const FIELD_HEIGHT: Pixels = px(21.0);
-    pub const BUTTON_WIDTH: Pixels = px(75.0);
-    pub const BUTTON_HEIGHT: Pixels = px(23.0);
-    pub const DIALOG_PADDING: Pixels = px(11.0);
-    pub const CONTROL_GAP: Pixels = px(6.0);
+    pub const MENU_BAR_HEIGHT: f32 = 21.0;
+    pub const STATUS_BAR_HEIGHT: f32 = 19.0;
+    pub const SCROLLBAR: f32 = 17.0;
+    pub const DIALOG_TITLE_HEIGHT: f32 = 25.0;
+    pub const MENU_ROW_HEIGHT: f32 = 21.0;
+    pub const FIELD_HEIGHT: f32 = 21.0;
+    pub const BUTTON_WIDTH: f32 = 75.0;
+    pub const BUTTON_HEIGHT: f32 = 23.0;
+    pub const DIALOG_PADDING: f32 = 11.0;
+    pub const CONTROL_GAP: f32 = 6.0;
     /// Corner radius: XP controls are essentially square.
-    pub const RADIUS: Pixels = px(2.0);
+    pub const RADIUS: f32 = 2.0;
     /// UI font: Tahoma where available (platform fallback otherwise).
     pub const UI_FONT: &'static str = "Tahoma";
-    pub const UI_FONT_SIZE: Pixels = px(11.0);
-    pub const MENU_FONT_SIZE: Pixels = px(11.0);
+    pub const UI_FONT_SIZE: f32 = 11.0;
+    pub const MENU_FONT_SIZE: f32 = 11.0;
 }

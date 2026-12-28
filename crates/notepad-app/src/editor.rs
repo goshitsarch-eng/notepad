@@ -1223,7 +1223,7 @@ impl Element for EditorElement {
         cx: &mut gpui::App,
     ) -> Self::PrepaintState {
         let ed = self.editor.read(cx);
-        let font_size = px(ed.font.size_pixels() as f32);
+        let font_size = px(ed.font.size_pixels() as f32 * ed.theme.scale);
         let line_height = font_size * 1.3;
         let theme = ed.theme;
         let text_color = theme.text();
@@ -1415,7 +1415,7 @@ impl Element for EditorElement {
         let ed = self.editor.read(cx);
         let focus_handle = ed.focus_handle.clone();
         let theme = ed.theme;
-        let line_height = px(ed.font.size_pixels() as f32) * 1.3;
+        let line_height = px(ed.font.size_pixels() as f32 * ed.theme.scale) * 1.3;
         drop(ed);
         window.handle_input(
             &focus_handle,

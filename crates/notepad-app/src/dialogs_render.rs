@@ -17,7 +17,7 @@ impl NotepadApp {
             .flex()
             .flex_col()
             .gap(px(6.0))
-            .p(Metrics::DIALOG_PADDING)
+            .p(theme.s(Metrics::DIALOG_PADDING))
             .child(
                 div()
                     .flex()
@@ -25,7 +25,11 @@ impl NotepadApp {
                     .items_center()
                     .gap(px(6.0))
                     .child(div().w(px(82.0)).child(widgets::label("Find what:", theme)))
-                    .child(crate::render::field_pub(panel.find_box.clone(), theme)),
+                    .child(crate::render::field_pub(
+                        panel.find_box.clone(),
+                        "Find what",
+                        theme,
+                    )),
             );
         if panel.replace {
             body = body.child(
@@ -39,7 +43,11 @@ impl NotepadApp {
                             .w(px(82.0))
                             .child(widgets::label("Replace with:", theme)),
                     )
-                    .child(crate::render::field_pub(panel.replace_box.clone(), theme)),
+                    .child(crate::render::field_pub(
+                        panel.replace_box.clone(),
+                        "Replace with",
+                        theme,
+                    )),
             );
         }
         body = body
@@ -152,9 +160,9 @@ impl NotepadApp {
         body = body.child(buttons);
         div()
             .absolute()
-            .top(Metrics::MENU_BAR_HEIGHT + px(8.0))
+            .top(theme.s(Metrics::MENU_BAR_HEIGHT + 8.0))
             .right(px(24.0))
-            .child(widgets::dialog_frame(title, px(380.0), theme).child(body))
+            .child(widgets::dialog_frame(title, 380.0, theme).child(body))
     }
 
     pub(crate) fn modal_layer(
@@ -175,14 +183,14 @@ impl NotepadApp {
             Some(Modal::FileDialog(_)) => self.file_dialog(theme, cx),
             Some(Modal::GoTo { box_ }) => {
                 let input = box_.clone();
-                widgets::dialog_frame("Go To Line", px(230.0), theme).child(
+                widgets::dialog_frame("Go To Line", 230.0, theme).child(
                     div()
                         .flex()
                         .flex_col()
                         .gap(px(6.0))
-                        .p(Metrics::DIALOG_PADDING)
+                        .p(theme.s(Metrics::DIALOG_PADDING))
                         .child(widgets::label("Line Number:", theme))
-                        .child(crate::render::field_pub(input, theme))
+                        .child(crate::render::field_pub(input, "Line number", theme))
                         .child(
                             div()
                                 .flex()
@@ -261,11 +269,11 @@ impl NotepadApp {
         for line in text.split('\n') {
             lines = lines.child(widgets::label(line.to_string(), theme));
         }
-        widgets::dialog_frame(&title, px(380.0), theme).child(
+        widgets::dialog_frame(&title, 380.0, theme).child(
             div()
                 .flex()
                 .flex_col()
-                .p(Metrics::DIALOG_PADDING)
+                .p(theme.s(Metrics::DIALOG_PADDING))
                 .child(
                     div()
                         .flex()
@@ -348,7 +356,7 @@ impl NotepadApp {
                     .flex_row()
                     .items_center()
                     .gap(px(8.0))
-                    .text_size(Metrics::UI_FONT_SIZE)
+                    .text_size(theme.s(Metrics::UI_FONT_SIZE))
                     .font_family(Metrics::UI_FONT)
                     .bg(if selected {
                         theme.highlight()
@@ -404,12 +412,12 @@ impl NotepadApp {
         let type_value = type_labels[dialog.filter_index.min(1)].clone();
         let encoding_value =
             encoding_labels[dialog.encoding_index.min(encoding_labels.len() - 1)].clone();
-        let mut frame = widgets::dialog_frame(title, px(560.0), theme).child(
+        let mut frame = widgets::dialog_frame(title, 560.0, theme).child(
             div()
                 .flex()
                 .flex_col()
                 .gap(px(8.0))
-                .p(Metrics::DIALOG_PADDING)
+                .p(theme.s(Metrics::DIALOG_PADDING))
                 .child(
                     div()
                         .flex()
@@ -448,7 +456,11 @@ impl NotepadApp {
                         .items_center()
                         .gap(px(6.0))
                         .child(div().w(px(90.0)).child(widgets::label("File name:", theme)))
-                        .child(crate::render::field_pub(dialog.name_box.clone(), theme)),
+                        .child(crate::render::field_pub(
+                            dialog.name_box.clone(),
+                            "File name",
+                            theme,
+                        )),
                 )
                 .child(
                     div()
@@ -462,7 +474,7 @@ impl NotepadApp {
                                 .child(widgets::label("Files of type:", theme)),
                         )
                         .child(
-                            widgets::combo_face("file-type", &type_value, theme, px(220.0))
+                            widgets::combo_face("file-type", &type_value, theme, theme.s(220.0))
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(|this, _e, _w, cx| {
@@ -484,7 +496,7 @@ impl NotepadApp {
                         .gap(px(6.0))
                         .child(div().w(px(90.0)).child(widgets::label("Encoding:", theme)))
                         .child(
-                            widgets::combo_face("file-enc", &encoding_value, theme, px(220.0))
+                            widgets::combo_face("file-enc", &encoding_value, theme, theme.s(220.0))
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(|this, _e, _w, cx| {
@@ -553,7 +565,7 @@ impl NotepadApp {
                         .px(px(4.0))
                         .flex()
                         .items_center()
-                        .text_size(Metrics::UI_FONT_SIZE)
+                        .text_size(theme.s(Metrics::UI_FONT_SIZE))
                         .font_family(Metrics::UI_FONT)
                         .bg(if selected {
                             theme.highlight()
@@ -593,8 +605,8 @@ impl NotepadApp {
             }
             frame = frame.child(
                 div()
-                    .px(Metrics::DIALOG_PADDING)
-                    .pb(Metrics::DIALOG_PADDING)
+                    .px(theme.s(Metrics::DIALOG_PADDING))
+                    .pb(theme.s(Metrics::DIALOG_PADDING))
                     .child(popup),
             );
         }
@@ -705,7 +717,7 @@ impl NotepadApp {
             .flex()
             .flex_col()
             .gap(px(8.0))
-            .p(Metrics::DIALOG_PADDING)
+            .p(theme.s(Metrics::DIALOG_PADDING))
             .child(
                 div()
                     .flex()
@@ -736,7 +748,11 @@ impl NotepadApp {
                             .flex_col()
                             .gap(px(4.0))
                             .child(widgets::label("Size:", theme))
-                            .child(crate::render::field_pub(state.size_box.clone(), theme))
+                            .child(crate::render::field_pub(
+                                state.size_box.clone(),
+                                "Font size",
+                                theme,
+                            ))
                             .child(sizes),
                     ),
             )
@@ -788,7 +804,7 @@ impl NotepadApp {
                     ),
                 ),
         );
-        widgets::dialog_frame("Font", px(500.0), theme).child(body)
+        widgets::dialog_frame("Font", 500.0, theme).child(body)
     }
 
     fn page_setup_dialog(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
@@ -806,7 +822,11 @@ impl NotepadApp {
                         .w(px(70.0))
                         .child(widgets::label(label.to_string(), theme)),
                 )
-                .child(crate::render::field_pub(input, theme))
+                .child(crate::render::field_pub(
+                    input,
+                    label.trim_end_matches(':'),
+                    theme,
+                ))
         };
         let margin =
             |label: &str, input: gpui::Entity<crate::text_input::TextBox>, theme: Theme| {
@@ -820,17 +840,17 @@ impl NotepadApp {
                             .w(px(50.0))
                             .child(widgets::label(label.to_string(), theme)),
                     )
-                    .child(
-                        div()
-                            .w(px(70.0))
-                            .child(crate::render::field_pub(input, theme)),
-                    )
+                    .child(div().w(px(70.0)).child(crate::render::field_pub(
+                        input,
+                        label.trim_end_matches(':'),
+                        theme,
+                    )))
             };
         let mut body = div()
             .flex()
             .flex_col()
             .gap(px(8.0))
-            .p(Metrics::DIALOG_PADDING)
+            .p(theme.s(Metrics::DIALOG_PADDING))
             .child(row("Header:", state.header_box.clone(), theme))
             .child(row("Footer:", state.footer_box.clone(), theme))
             .child(widgets::label("Margins (inches)", theme))
@@ -872,16 +892,16 @@ impl NotepadApp {
                     ),
                 ),
         );
-        widgets::dialog_frame("Page Setup", px(380.0), theme).child(body)
+        widgets::dialog_frame("Page Setup", 380.0, theme).child(body)
     }
 
     fn about_dialog(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
-        widgets::dialog_frame("About Notepad", px(330.0), theme).child(
+        widgets::dialog_frame("About Notepad", 330.0, theme).child(
             div()
                 .flex()
                 .flex_col()
                 .gap(px(6.0))
-                .p(Metrics::DIALOG_PADDING)
+                .p(theme.s(Metrics::DIALOG_PADDING))
                 .child(
                     div()
                         .text_size(px(16.0))
@@ -970,15 +990,15 @@ impl NotepadApp {
                     .child(widgets::label(what.to_string(), theme)),
             );
         }
-        widgets::dialog_frame("Notepad Help", px(400.0), theme).child(
+        widgets::dialog_frame("Notepad Help", 400.0, theme).child(
             div()
                 .flex()
                 .flex_col()
                 .gap(px(8.0))
-                .p(Metrics::DIALOG_PADDING)
+                .p(theme.s(Metrics::DIALOG_PADDING))
                 .child(
                     div()
-                        .text_size(Metrics::UI_FONT_SIZE)
+                        .text_size(theme.s(Metrics::UI_FONT_SIZE))
                         .font_family(Metrics::UI_FONT)
                         .text_color(theme.text())
                         .font_weight(gpui::FontWeight::BOLD)

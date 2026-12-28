@@ -195,7 +195,7 @@ impl NotepadApp {
         settings: NotepadSettings,
         settings_repo: JsonFileSettingsRepository,
     ) -> Self {
-        let theme = Theme::new(settings.dark_mode);
+        let theme = Theme::with_scale(settings.dark_mode, settings.ui_scale);
         let editor =
             cx.new(|cx| EditorState::new(cx, settings.font.clone(), settings.word_wrap, theme));
         {
@@ -751,13 +751,20 @@ impl NotepadApp {
         self.confirm_discard(Continuation::Exit, window, cx);
     }
 
-    pub(crate) fn do_exit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.exiting = true;
+    fn persist_window_bounds(&mut self, window: &Window) {
+        if window.is_maximized() {
+            return;
+        }
         let bounds = window.bounds();
         self.settings.window_width = f32::from(bounds.size.width) as f64;
         self.settings.window_height = f32::from(bounds.size.height) as f64;
         self.settings.window_x = Some(f32::from(bounds.origin.x) as i64);
         self.settings.window_y = Some(f32::from(bounds.origin.y) as i64);
+    }
+
+    pub(crate) fn do_exit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.exiting = true;
+        self.persist_window_bounds(window);
         self.persist();
         cx.quit();
     }
@@ -766,11 +773,7 @@ impl NotepadApp {
     pub fn should_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.exiting || !self.is_modified(cx) {
             if !self.exiting {
-                let bounds = window.bounds();
-                self.settings.window_width = f32::from(bounds.size.width) as f64;
-                self.settings.window_height = f32::from(bounds.size.height) as f64;
-                self.settings.window_x = Some(f32::from(bounds.origin.x) as i64);
-                self.settings.window_y = Some(f32::from(bounds.origin.y) as i64);
+                self.persist_window_bounds(window);
                 self.persist();
             }
             return true;
@@ -1136,7 +1139,7 @@ impl NotepadApp {
 
     pub fn toggle_dark_mode(&mut self, cx: &mut Context<Self>) {
         self.settings.dark_mode = !self.settings.dark_mode;
-        self.theme = Theme::new(self.settings.dark_mode);
+        self.theme = Theme::with_scale(self.settings.dark_mode, self.settings.ui_scale);
         let theme = self.theme;
         self.editor.update(cx, |ed, cx| {
             ed.theme = theme;

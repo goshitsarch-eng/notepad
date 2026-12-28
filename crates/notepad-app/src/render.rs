@@ -2,7 +2,10 @@
 //! Find panel, menus/context menu popups and modal dialogs (drawn inside the
 //! window, as in the original).
 
-use gpui::{div, prelude::*, px, Context, Entity, MouseButton, Pixels, ScrollDelta, Window};
+use gpui::{
+    div, prelude::*, px, Context, Entity, MouseButton, Pixels, Role, ScrollDelta,
+    StatefulInteractiveElement, Toggled, Window,
+};
 use notepad_core::{EditorFont, FileEncoding, FileTypeFilter, FontFaceStyle};
 
 use crate::actions::*;
@@ -44,7 +47,7 @@ fn textbox_with_handlers(
         .child(TextBoxElement { input })
 }
 
-pub(crate) fn field_pub(input: Entity<TextBox>, theme: Theme) -> gpui::Div {
+pub(crate) fn field_pub(input: Entity<TextBox>, label: &str, theme: Theme) -> gpui::Div {
     // XP text field: sunken box with the single-line input inside.
     div()
         .flex_1()
@@ -52,7 +55,7 @@ pub(crate) fn field_pub(input: Entity<TextBox>, theme: Theme) -> gpui::Div {
         .border_1()
         .border_color(theme.edit_border())
         .px(px(2.0))
-        .h(Metrics::FIELD_HEIGHT)
+        .h(theme.s(Metrics::FIELD_HEIGHT))
         .flex()
         .items_center()
         .child(
@@ -60,6 +63,8 @@ pub(crate) fn field_pub(input: Entity<TextBox>, theme: Theme) -> gpui::Div {
                 .id(gpui::ElementId::Name(
                     format!("field-{:?}", input.entity_id()).into(),
                 ))
+                .role(gpui::Role::TextInput)
+                .aria_label(label.to_string())
                 .flex_1()
                 .on_mouse_down(MouseButton::Left, {
                     let e = input.clone();
@@ -94,7 +99,7 @@ impl NotepadApp {
         let mut popup = div()
             .absolute()
             .left(left)
-            .top(Metrics::MENU_BAR_HEIGHT)
+            .top(theme.s(Metrics::MENU_BAR_HEIGHT))
             .bg(theme.face())
             .border_1()
             .border_color(theme.menu_border())
@@ -136,7 +141,20 @@ impl NotepadApp {
             .id(gpui::ElementId::Name(
                 format!("mi-{}-{}", context as u8, plain_label(&item.label)).into(),
             ))
-            .h(Metrics::MENU_ROW_HEIGHT)
+            .role(if item.checkable {
+                Role::MenuItemCheckBox
+            } else {
+                Role::MenuItem
+            })
+            .aria_label(plain_label(&item.label))
+            .when(item.checkable, |d| {
+                d.aria_toggled(if item.checked {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                })
+            })
+            .h(theme.s(Metrics::MENU_ROW_HEIGHT))
             .min_w(px(190.0))
             .flex()
             .flex_row()
@@ -174,14 +192,14 @@ impl NotepadApp {
             .child(
                 div()
                     .flex_1()
-                    .text_size(Metrics::UI_FONT_SIZE)
+                    .text_size(theme.s(Metrics::UI_FONT_SIZE))
                     .font_family(Metrics::UI_FONT)
                     .text_color(text_color)
                     .child(plain_label(&item.label)),
             )
             .child(
                 div()
-                    .text_size(Metrics::UI_FONT_SIZE)
+                    .text_size(theme.s(Metrics::UI_FONT_SIZE))
                     .font_family(Metrics::UI_FONT)
                     .text_color(text_color)
                     .child(item.shortcut.clone()),
@@ -228,7 +246,7 @@ impl NotepadApp {
             0.0
         };
         div()
-            .w(Metrics::SCROLLBAR)
+            .w(theme.s(Metrics::SCROLLBAR))
             .h_full()
             .bg(theme.scroll_track())
             .border_l_1()
@@ -238,7 +256,7 @@ impl NotepadApp {
             .child(
                 div()
                     .id("vsb-up")
-                    .h(Metrics::SCROLLBAR)
+                    .h(theme.s(Metrics::SCROLLBAR))
                     .bg(theme.scroll_button())
                     .flex()
                     .items_center()
@@ -292,7 +310,7 @@ impl NotepadApp {
             .child(
                 div()
                     .id("vsb-down")
-                    .h(Metrics::SCROLLBAR)
+                    .h(theme.s(Metrics::SCROLLBAR))
                     .bg(theme.scroll_button())
                     .flex()
                     .items_center()
@@ -312,7 +330,7 @@ impl NotepadApp {
 
     fn hscrollbar(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
         div()
-            .h(Metrics::SCROLLBAR)
+            .h(theme.s(Metrics::SCROLLBAR))
             .w_full()
             .bg(theme.scroll_track())
             .border_t_1()
@@ -322,7 +340,7 @@ impl NotepadApp {
             .child(
                 div()
                     .id("hsb-left")
-                    .w(Metrics::SCROLLBAR)
+                    .w(theme.s(Metrics::SCROLLBAR))
                     .bg(theme.scroll_button())
                     .flex()
                     .items_center()
@@ -373,7 +391,7 @@ impl NotepadApp {
             .child(
                 div()
                     .id("hsb-right")
-                    .w(Metrics::SCROLLBAR)
+                    .w(theme.s(Metrics::SCROLLBAR))
                     .bg(theme.scroll_button())
                     .flex()
                     .items_center()
@@ -406,7 +424,7 @@ impl gpui::Render for NotepadApp {
 
         // Menu bar.
         let mut menu_bar = div()
-            .h(Metrics::MENU_BAR_HEIGHT)
+            .h(theme.s(Metrics::MENU_BAR_HEIGHT))
             .bg(theme.face())
             .flex()
             .flex_row()
@@ -431,7 +449,7 @@ impl gpui::Render for NotepadApp {
                     } else {
                         theme.face()
                     })
-                    .text_size(Metrics::MENU_FONT_SIZE)
+                    .text_size(theme.s(Metrics::MENU_FONT_SIZE))
                     .font_family(Metrics::UI_FONT)
                     .text_color(if is_open {
                         theme.highlight_text()
@@ -466,6 +484,8 @@ impl gpui::Render for NotepadApp {
 
         let editor_area = div()
             .id("editor-area")
+            .role(Role::MultilineTextInput)
+            .aria_label("Text editor")
             .flex_1()
             .relative()
             .bg(theme.paper())
@@ -527,7 +547,7 @@ impl gpui::Render for NotepadApp {
         if status_visible {
             column = column.child(
                 div()
-                    .h(Metrics::STATUS_BAR_HEIGHT)
+                    .h(theme.s(Metrics::STATUS_BAR_HEIGHT))
                     .bg(theme.face())
                     .border_t_1()
                     .border_color(theme.rule_dark())

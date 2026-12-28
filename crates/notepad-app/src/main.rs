@@ -176,6 +176,27 @@ fn main() {
                 cx,
             )
         };
+        // Keep a restored window reachable: clamp it into the primary
+        // display's usable area (the original grows it back on screen when
+        // no display overlaps it enough).
+        let bounds = match cx.primary_display() {
+            Some(display) => {
+                let usable = display.visible_bounds();
+                let x = f32::from(bounds.origin.x).clamp(
+                    f32::from(usable.left()),
+                    (f32::from(usable.right()) - 80.0).max(f32::from(usable.left())),
+                );
+                let y = f32::from(bounds.origin.y).clamp(
+                    f32::from(usable.top()),
+                    (f32::from(usable.bottom()) - 48.0).max(f32::from(usable.top())),
+                );
+                Bounds {
+                    origin: point(px(x), px(y)),
+                    size: bounds.size,
+                }
+            }
+            None => bounds,
+        };
         let repo = settings_repo.clone();
         let initial_path = initial_path.clone();
         let open_task = cx.open_window(

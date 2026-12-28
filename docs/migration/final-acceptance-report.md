@@ -12,21 +12,23 @@ data migration was needed or performed.
 ## Feature parity
 
 40 features inventoried (F-01…F-40 in `feature-parity-matrix.md`):
-**36 implemented or better**, of which the data/domain core is covered by 32
-automated tests and launch/print paths are runtime-verified. Outstanding:
+**38 implemented or better**. Since the first report: `uiScale` is applied
+as a content scale (verified at 2.0×), restored positions are clamped,
+controls carry AccessKit roles/names/states, and startup/RAM/large-file
+measurements are recorded. Outstanding:
 
 - F-03 custom Luna window frame — replaced by platform decorations (decision pending)
-- F-34 `uiScale` content-scale application — setting preserved, not yet applied
-- F-38 per-control accessibility semantics — framework present, names pending
-- F-39/F-40 non-Linux runtime + full packaging verification — CI added, runs pending
+- F-38 live screen-reader verification + modal a11y-tree hiding
+- F-39/F-40 non-Linux runtime + full packaging verification — CI added, runs pending (no Windows/macOS host in this environment)
 
 ## Performance comparison
 
 See `performance-report.md`. Headline: installed size drops from ~77 MB
 (74 MB engine + 3 MB library) to a single 39 MiB native binary (measured
 release build); large-document responsiveness is preserved by shaping only
-visible lines with an incremental line index. Scripted startup/RAM
-measurements are still owed — marked unavailable rather than estimated.
+visible lines with an incremental line index. Measured here: window rendered
+≤0.8 s after launch; idle RSS ~120 MB (wgpu/software-Vulkan base);
+60 MB document 135–177 MB versus the original's 558 MB.
 
 ## Testing summary
 
@@ -58,9 +60,9 @@ was introduced.
 
 ## Final verdict
 
-**INCOMPLETE** — the application is functional and data-compatible with its
-core workflows verified, but mandatory acceptance criteria remain open:
-runtime verification on Windows/macOS, the scripted GUI/resize pass,
-accessibility semantics, `uiScale` application, the window-frame decision,
-and the performance measurements. It must not replace the original in
-production until those close.
+**INCOMPLETE** — the application is functional, data-compatible, and its
+core workflows are verified, but acceptance criteria remain open that this
+environment cannot close: runtime verification on Windows/macOS hardware, a
+live screen-reader pass, the scripted resize matrix, and the window-frame
+product decision. It must not replace the original in production until
+those close.

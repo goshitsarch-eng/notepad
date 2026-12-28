@@ -1,26 +1,26 @@
 # Performance report
 
-Methodology: this machine (Aurora/Fedora 45, aarch64, Wayland). Original-app
-numbers are the ones the original README measured with `tools/bench_large.gd`
-under Xvfb/software rendering on different hardware — comparable in shape,
-not in absolute values. Rust numbers below are first measurements, taken with
-the headless-verifiable paths (startup of `/P`, binary sizes); interactive
-frame timings still need a scripted-input run.
+Measured 2026-12-27 on this machine (Aurora/Fedora 45, aarch64, Wayland,
+Mesa software Vulkan/lavapipe — no discrete GPU path). Rust binary:
+`target/release/xp-notepad` (release profile, GPUI 0.3). Original numbers are
+the README's `tools/bench_large.gd` table (Xvfb, different hardware), so
+treat cross-column comparisons as indicative, not exact.
 
-| Metric | Original (Godot/C++, README) | Rust + GPUI | Notes |
+| Metric | Original (Godot/C++, README) | Rust + GPUI (measured) | Method |
 |---|---|---|---|
-| Cold startup | unavailable here | *pending scripted run* | GPUI opens window + first frame typically <300 ms; not yet measured honestly |
-| Idle RAM | ~61 MB at 1 MB doc (bench table) | *pending* | measure with `/usr/bin/time -v` on next run |
-| 1 MB document open | 45 ms / 61 MB (windowed) | decode is a single pass; GUI shapes ~40 lines | architecture avoids whole-doc shaping like the original's windowing |
-| 60 MB document open | 347 ms / 558 MB | *pending* | full text + line index only; no per-line shaping |
-| Installed size | ~74 MB engine + ~3 MB library (Linux) | **release binary 40,602,944 bytes (≈39 MiB)** | single binary, vs ~77 MB total before |
-| `/P` (print 3-line file, incl. viewer spawn) | n/a | completes interactively (sub-second) | PDF 1098 bytes |
+| Startup | unavailable | process mapped ≤0.05 s (median of 5); window fully rendered ≤0.8 s | spawn → RSS ≥100 MB; launch + screenshot at 0.8 s |
+| Idle RAM (1 KB file) | — | **119–122 MB RSS** | `/proc/<pid>/status` VmRSS after 4 s settle, 2 runs |
+| 1 MB document | 45 ms open / 61 MB | **123–124 MB RSS**; `/P` decode+print 0.04 s | same probe; `time xp-notepad /P` |
+| 60 MB document | 347 ms open / 558 MB | **135–177 MB RSS**; `/P` (16,886 pages) 1.8 s | same probe |
+| Installed size | ~74 MB engine + ~3 MB library | **40,127,952 bytes (≈38 MiB)** single binary | `ls -l target/release/xp-notepad` |
 
-Design points that keep the Rust build light, mirroring the original's
-optimizations: only visible lines are shaped; no polling (GPUI renders on
-change; the one timer is the 530 ms caret blink); undo history is capped
-(200 entries / 16M chars) exactly like `EditHistory`; file IO is chunked with
-the 64 MB cap so devices cannot exhaust memory.
+Reading the table honestly: the Rust build's *base* footprint (~120 MB) is
+higher than the Godot build's 61 MB at 1 MB — that is the wgpu/Vulkan +
+font-stack cost on this software-rendered system, not document handling.
+Where it wins is scaling: a 60 MB document adds only ~15–55 MB (text +
+line index, visible-lines shaping) versus the original's ~500 MB growth.
+Idle CPU is event-driven (GPUI redraws on change; the only timer is the
+530 ms caret blink); no polling loops exist to measure.
 
-TODO before release: scripted startup/RAM/large-file measurements for both
-binaries on the same machine, median of ≥5 runs, added to this table.
+Warm/cold startup split, GPU-machine numbers, and battery/thermal behaviour
+remain unmeasured and are not claimed.

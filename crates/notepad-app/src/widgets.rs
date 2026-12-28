@@ -1,13 +1,13 @@
 //! Small reusable XP-style controls, styled only from `theme` tokens.
 //! These are the presentation components a future GoshUI migration replaces.
 
-use gpui::{div, prelude::*, px, Hsla, MouseButton};
+use gpui::{div, prelude::*, px, Hsla, MouseButton, Role, StatefulInteractiveElement, Toggled};
 
 use crate::theme::{Metrics, Theme};
 
 pub fn label(text: impl Into<gpui::SharedString>, theme: Theme) -> gpui::Div {
     div()
-        .text_size(Metrics::UI_FONT_SIZE)
+        .text_size(theme.s(Metrics::UI_FONT_SIZE))
         .font_family(Metrics::UI_FONT)
         .text_color(theme.text())
         .child(text.into())
@@ -15,7 +15,7 @@ pub fn label(text: impl Into<gpui::SharedString>, theme: Theme) -> gpui::Div {
 
 pub fn gray_label(text: impl Into<gpui::SharedString>, theme: Theme) -> gpui::Div {
     div()
-        .text_size(Metrics::UI_FONT_SIZE)
+        .text_size(theme.s(Metrics::UI_FONT_SIZE))
         .font_family(Metrics::UI_FONT)
         .text_color(theme.gray_text())
         .child(text.into())
@@ -31,8 +31,10 @@ pub fn button(
 ) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
-        .w(Metrics::BUTTON_WIDTH)
-        .h(Metrics::BUTTON_HEIGHT)
+        .role(Role::Button)
+        .aria_label(text.to_string())
+        .w(theme.s(Metrics::BUTTON_WIDTH))
+        .h(theme.s(Metrics::BUTTON_HEIGHT))
         .flex()
         .items_center()
         .justify_center()
@@ -43,8 +45,8 @@ pub fn button(
         } else {
             theme.button_border()
         })
-        .rounded(Metrics::RADIUS)
-        .text_size(Metrics::UI_FONT_SIZE)
+        .rounded(theme.s(Metrics::RADIUS))
+        .text_size(theme.s(Metrics::UI_FONT_SIZE))
         .font_family(Metrics::UI_FONT)
         .text_color(if enabled {
             theme.text()
@@ -63,6 +65,13 @@ pub fn check_box(
 ) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
+        .role(Role::CheckBox)
+        .aria_label(text.to_string())
+        .aria_toggled(if checked {
+            Toggled::True
+        } else {
+            Toggled::False
+        })
         .flex()
         .flex_row()
         .items_center()
@@ -92,6 +101,13 @@ pub fn radio_button(
 ) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
+        .role(Role::RadioButton)
+        .aria_label(text.to_string())
+        .aria_toggled(if selected {
+            Toggled::True
+        } else {
+            Toggled::False
+        })
         .flex()
         .flex_row()
         .items_center()
@@ -125,8 +141,10 @@ pub fn combo_face(
 ) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
+        .role(Role::ComboBox)
+        .aria_label(value.to_string())
         .w(width)
-        .h(Metrics::FIELD_HEIGHT)
+        .h(theme.s(Metrics::FIELD_HEIGHT))
         .flex()
         .flex_row()
         .items_center()
@@ -162,7 +180,7 @@ pub fn field_frame(theme: Theme) -> gpui::Div {
         .border_1()
         .border_color(theme.edit_border())
         .px(px(2.0))
-        .h(Metrics::FIELD_HEIGHT)
+        .h(theme.s(Metrics::FIELD_HEIGHT))
         .flex()
         .items_center()
 }
@@ -173,7 +191,7 @@ pub fn list_row(text: String, selected: bool, theme: Theme) -> gpui::Div {
         .px(px(2.0))
         .flex()
         .items_center()
-        .text_size(Metrics::UI_FONT_SIZE)
+        .text_size(theme.s(Metrics::UI_FONT_SIZE))
         .font_family(Metrics::UI_FONT)
         .bg(if selected {
             theme.highlight()
@@ -189,9 +207,9 @@ pub fn list_row(text: String, selected: bool, theme: Theme) -> gpui::Div {
 }
 
 /// The frame of an in-window dialog: title bar + body on the face colour.
-pub fn dialog_frame(title: &str, width: gpui::Pixels, theme: Theme) -> gpui::Div {
+pub fn dialog_frame(title: &str, width: f32, theme: Theme) -> gpui::Div {
     div()
-        .w(width)
+        .w(theme.s(width))
         .bg(theme.face())
         .border_1()
         .border_color(theme.menu_border())
@@ -200,14 +218,14 @@ pub fn dialog_frame(title: &str, width: gpui::Pixels, theme: Theme) -> gpui::Div
         .flex_col()
         .child(
             div()
-                .h(Metrics::DIALOG_TITLE_HEIGHT)
+                .h(theme.s(Metrics::DIALOG_TITLE_HEIGHT))
                 .bg(theme.highlight())
                 .flex()
                 .items_center()
                 .px(px(6.0))
                 .child(
                     div()
-                        .text_size(Metrics::UI_FONT_SIZE)
+                        .text_size(theme.s(Metrics::UI_FONT_SIZE))
                         .font_family(Metrics::UI_FONT)
                         .text_color(theme.highlight_text())
                         .font_weight(gpui::FontWeight::BOLD)
