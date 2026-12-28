@@ -600,3 +600,13 @@ inline (IME-undo panic, Windows quoting, and similar).
   CI-mirror container (see TEST-RESULTS addendum); the GitHub CI run
   on `main` is the remaining half. FIND-007/009/021/031 and the other
   remainders above stay open exactly as recorded.
+- **First CI run triage (2026-12-28):** Linux job green. macOS failed
+  one test — `non_utf8_file_names_keep_their_exact_bytes_in_the_listing`
+  cannot create its fixture on APFS (EILSEQ); the test is now gated to
+  Linux, the only CI platform where byte file names exist. The audit
+  job found one vulnerability, RUSTSEC-2026-0724 in transitive
+  `zbus` 5.19.1 (GPUI 0.3.0 Linux a11y stack; no compatible update —
+  `cargo update` locks 0 packages): ignored with rationale in
+  `.cargo/audit.toml` as the FIND-028 remainder, to drop when GPUI
+  moves to zbus 6. Unmaintained-crate warnings (paste, ttf-parser,
+  zbus 5 family) are informational and upstream-owned.

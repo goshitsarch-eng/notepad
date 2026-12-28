@@ -392,8 +392,10 @@ fn saving_keeps_permissions_and_new_files_use_the_umask_default() {
 fn non_utf8_file_names_keep_their_exact_bytes_in_the_listing() {
     // FIND-008: the dialog confirms from `DirectoryEntry.path`, so the
     // listing must carry the original bytes even when the display name
-    // (lossy) cannot represent them.
-    #[cfg(unix)]
+    // (lossy) cannot represent them. Linux-only: macOS rejects invalid
+    // UTF-8 file names outright (EILSEQ on create, seen in CI), so the
+    // premise cannot exist there; Windows names are UTF-16 by design.
+    #[cfg(target_os = "linux")]
     {
         use std::os::unix::ffi::OsStrExt;
         let dir = temp_dir("doc-nonutf8");

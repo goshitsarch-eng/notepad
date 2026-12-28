@@ -1,0 +1,16 @@
+# cargo-audit configuration. Ignores are triaged advisories, not hidden
+# ones: each entry names why it cannot be fixed here yet. Re-check on
+# every GPUI upgrade.
+[advisories]
+ignore = [
+    # zbus 5.19.1 (D-Bus header DoS). Transitive only, via
+    # gpui_platform_linux 0.3.0 -> accesskit_unix/ashpd/atspi (AT-SPI
+    # accessibility + portals). No patched 5.x exists (fix is zbus
+    # >= 6.9.0, already in the tree for other paths) and GPUI 0.3.0's
+    # pins allow no compatible update (verified: cargo update locks
+    # 0 packages). This app is a D-Bus client, never a service; worst
+    # case a local peer cuts its accessibility/portal connection.
+    # Tracked as the FIND-028 remainder; drop this ignore when GPUI
+    # moves its Linux stack to zbus 6.
+    "RUSTSEC-2026-0724",
+]
