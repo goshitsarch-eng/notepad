@@ -115,7 +115,9 @@ impl EditHistory {
             return false;
         }
         self.characters -= self.entries.last().map(|e| e.characters()).unwrap_or(0);
-        let last = self.entries.last_mut().expect("checked above");
+        let Some(last) = self.entries.last_mut() else {
+            return false;
+        };
         if continues_typing && removed.is_empty() && !l_inserted.is_empty() {
             last.inserted.push_str(inserted);
         } else if continues_deleting {
@@ -174,5 +176,57 @@ mod tests {
         assert_eq!(h.size(), 2);
         h.record(0, "x", "x", false, 5100); // no-op ignored
         assert_eq!(h.size(), 2);
+    }
+    #[test]
+    fn backspacing_joins_backwards_and_breaks_do_not_join() {
+        let mut h = EditHistory::default();
+        h.record(5, "x", "", false, 0);
+        h.record(4, "y", "", false, 100);
+        assert_eq!(h.size(), 1);
+        let e = h.take().unwrap();
+        assert_eq!(
+            (e.start, e.removed.as_str(), e.inserted.as_str()),
+            (4, "yx", "")
+        );
+        // A whole-document entry never absorbs the next edit.
+        let mut h = EditHistory::default();
+        h.record(0, "old", "new", true, 0);
+        h.record(3, "", "!", false, 100);
+        assert_eq!(h.size(), 2);
+        // Nor does an edit containing a line break join with its neighbour.
+        let mut h = EditHistory::default();
+        h.record(0, "", "a\n", false, 0);
+        h.record(2, "", "b", false, 100);
+        assert_eq!(h.size(), 2);
+        assert_eq!(h.take().unwrap().inserted, "b");
+        h.clear();
+        assert!(!h.can_undo() && h.take().is_none());
+    }
+    #[test]
+    fn trim_drops_the_oldest_entries_first() {
+        let mut h = EditHistory {
+            max_entries: 2,
+            ..EditHistory::default()
+        };
+        h.record(0, "", "a", false, 0);
+        h.record(0, "", "b", false, 5000);
+        h.record(0, "", "c", false, 10000);
+        assert_eq!(h.size(), 2);
+        assert_eq!(h.take().unwrap().inserted, "c");
+        assert_eq!(h.take().unwrap().inserted, "b");
+        assert!(h.take().is_none());
+        // The character budget trims the same way, but a single entry is
+        // always kept however large it is.
+        let mut h = EditHistory {
+            max_characters: 3,
+            ..EditHistory::default()
+        };
+        h.record(0, "", "ab", false, 0);
+        h.record(0, "", "cd", false, 5000);
+        assert_eq!(h.size(), 1);
+        assert_eq!(h.take().unwrap().inserted, "cd");
+        h.record(0, "", "0123456789", false, 10000);
+        assert_eq!(h.size(), 1);
+        assert_eq!(h.take().unwrap().inserted, "0123456789");
     }
 }

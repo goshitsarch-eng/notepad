@@ -86,3 +86,33 @@ impl FileTypeFilter {
         self.extensions.iter().any(|e| lower.ends_with(e.as_str()))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn filter_matching_is_case_insensitive_and_needs_the_dot() {
+        let text = FileTypeFilter::text_documents();
+        assert!(text.matches("notes.txt"));
+        assert!(text.matches("NOTES.TXT"));
+        assert!(!text.matches("notes.txt.bak"));
+        assert!(!text.matches("txt"));
+        let all = FileTypeFilter::all_files();
+        assert!(all.matches("anything.bin"));
+        assert!(all.matches(""));
+    }
+    #[test]
+    fn integer_codes_map_as_saved() {
+        assert_eq!(FileEncoding::all().len(), 4);
+        assert_eq!(FileEncoding::from_i32(0), Some(FileEncoding::Ansi));
+        assert_eq!(FileEncoding::from_i32(3), Some(FileEncoding::Utf8));
+        assert_eq!(FileEncoding::from_i32(4), None);
+        assert_eq!(FileEncoding::from_i32(-1), None);
+        assert_eq!(EncodingChoice::from_i32(-1), EncodingChoice::Detect);
+        assert_eq!(
+            EncodingChoice::from_i32(3),
+            EncodingChoice::Fixed(FileEncoding::Utf8)
+        );
+        assert_eq!(EncodingChoice::from_i32(99), EncodingChoice::Detect);
+    }
+}

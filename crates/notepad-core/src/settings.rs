@@ -302,32 +302,34 @@ impl NotepadSettings {
     }
 
     pub fn from_json(v: &Value) -> Self {
-        let mut s = Self::default();
-        s.word_wrap = value_flag(v.get("wordWrap"), true);
-        s.status_bar_visible = value_flag(v.get("statusBarVisible"), true);
-        if let Some(f) = v.get("font") {
-            if f.is_object() {
-                s.font = EditorFont::from_json(f);
-            }
-        }
-        if let Some(p) = v.get("pageSetup") {
-            if p.is_object() {
-                s.page_setup = PageSetup::from_json(p);
-            }
-        }
-        s.last_directory = value_text(v.get("lastDirectory"), "").to_string();
-        s.window_width = window_side(v.get("windowWidth"), 600.0, Self::MINIMUM_WINDOW_WIDTH);
-        s.window_height = window_side(v.get("windowHeight"), 404.0, Self::MINIMUM_WINDOW_HEIGHT);
-        if let (Some(x), Some(y)) = (
+        let (window_x, window_y) = match (
             window_coord(v.get("windowX")),
             window_coord(v.get("windowY")),
         ) {
-            s.window_x = Some(x);
-            s.window_y = Some(y);
+            (Some(x), Some(y)) => (Some(x), Some(y)),
+            _ => (None, None),
+        };
+        Self {
+            word_wrap: value_flag(v.get("wordWrap"), true),
+            status_bar_visible: value_flag(v.get("statusBarVisible"), true),
+            font: v
+                .get("font")
+                .filter(|f| f.is_object())
+                .map(EditorFont::from_json)
+                .unwrap_or_default(),
+            page_setup: v
+                .get("pageSetup")
+                .filter(|p| p.is_object())
+                .map(PageSetup::from_json)
+                .unwrap_or_default(),
+            last_directory: value_text(v.get("lastDirectory"), "").to_string(),
+            window_width: window_side(v.get("windowWidth"), 600.0, Self::MINIMUM_WINDOW_WIDTH),
+            window_height: window_side(v.get("windowHeight"), 404.0, Self::MINIMUM_WINDOW_HEIGHT),
+            window_x,
+            window_y,
+            dark_mode: value_flag(v.get("darkMode"), false),
+            ui_scale: scale_value(v.get("uiScale")),
         }
-        s.dark_mode = value_flag(v.get("darkMode"), false);
-        s.ui_scale = scale_value(v.get("uiScale"));
-        s
     }
 }
 
@@ -380,5 +382,52 @@ mod tests {
         assert_eq!(s.ui_scale, 0.0);
         assert_eq!(s.font, EditorFont::default());
         assert_eq!(s.page_setup.left_inches, 0.75);
+    }
+    #[test]
+    fn boundary_values_are_kept_or_rejected_as_documented() {
+        // A window position needs both coordinates, in range, and rounds.
+        let s = NotepadSettings::from_json(&json!({"windowX": 10}));
+        assert_eq!((s.window_x, s.window_y), (None, None));
+        assert!(s.to_json().get("windowX").is_none());
+        let s = NotepadSettings::from_json(&json!({"windowX": 40000, "windowY": 5}));
+        assert_eq!((s.window_x, s.window_y), (None, None));
+        let s = NotepadSettings::from_json(&json!({"windowX": -5.4, "windowY": 2.6}));
+        assert_eq!((s.window_x, s.window_y), (Some(-5), Some(3)));
+        // The manual scale range is inclusive; outside it means "follow display".
+        for (given, kept) in [(0.5, 0.5), (4.0, 4.0), (0.49, 0.0), (4.01, 0.0)] {
+            let s = NotepadSettings::from_json(&json!({"uiScale": given}));
+            assert_eq!(s.ui_scale, kept, "uiScale {given}");
+        }
+        assert!(NotepadSettings::default()
+            .to_json()
+            .get("uiScale")
+            .is_none());
+        let s = NotepadSettings {
+            ui_scale: 2.0,
+            ..NotepadSettings::default()
+        };
+        assert_eq!(NotepadSettings::from_json(&s.to_json()).ui_scale, 2.0);
+        // Font sizes at the limits are kept; just outside falls back to 10.
+        for (given, kept) in [(1.0, 1.0), (1638.0, 1638.0), (1639.0, 10.0), (0.5, 10.0)] {
+            let f = EditorFont::from_json(&json!({"size": given}));
+            assert_eq!(f.size_points, kept, "font size {given}");
+        }
+        // Margins that exactly fill the printable bound are usable.
+        let p = PageSetup {
+            left_inches: 3.75,
+            right_inches: 3.75,
+            ..PageSetup::default()
+        };
+        assert_eq!(p.margin_problem(), "");
+        let p = PageSetup {
+            left_inches: 3.76,
+            right_inches: 3.75,
+            ..PageSetup::default()
+        };
+        assert!(!p.margin_problem().is_empty());
+        // An empty last directory is stored as null and reads back empty.
+        let s = NotepadSettings::default();
+        assert!(s.to_json()["lastDirectory"].is_null());
+        assert_eq!(NotepadSettings::from_json(&s.to_json()).last_directory, "");
     }
 }

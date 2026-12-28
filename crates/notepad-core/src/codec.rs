@@ -197,9 +197,9 @@ fn looks_like_utf16_text(bytes: &[u8], big_endian: bool, cut: bool) -> bool {
                 return false;
             }
             index += 1;
-        } else if (0xDC00..=0xDFFF).contains(&unit) {
-            return false;
-        } else if unit < 0x20 && unit != 0x09 && unit != 0x0A && unit != 0x0C && unit != 0x0D {
+        } else if (0xDC00..=0xDFFF).contains(&unit)
+            || (unit < 0x20 && unit != 0x09 && unit != 0x0A && unit != 0x0C && unit != 0x0D)
+        {
             return false;
         }
         index += 1;
@@ -451,5 +451,74 @@ mod tests {
         // Lone high surrogate D800 then 'a'.
         let t = decode_text(&[0xFF, 0xFE, 0x00, 0xD8, b'a', 0], FileEncoding::Unicode);
         assert_eq!(t, "\u{FFFD}a");
+    }
+
+    #[test]
+    fn invalid_utf8_edges_fall_back_without_panicking() {
+        // Empty input and a lone non-ASCII byte detect as ANSI.
+        assert_eq!(read_text(&[], EncodingChoice::Detect).text, "");
+        assert_eq!(
+            read_text(&[], EncodingChoice::Detect).encoding,
+            FileEncoding::Ansi
+        );
+        assert_eq!(detect_encoding(&[0xFF]), FileEncoding::Ansi);
+        // Overlong, surrogate and out-of-range sequences are not UTF-8.
+        assert_eq!(detect_encoding(&[0xC0, 0x80]), FileEncoding::Ansi);
+        assert_eq!(detect_encoding(&[0xED, 0xA0, 0x80]), FileEncoding::Ansi);
+        assert_eq!(
+            detect_encoding(&[0xF4, 0x90, 0x80, 0x80]),
+            FileEncoding::Ansi
+        );
+        // Read as UTF-8 anyway, each bad byte becomes one U+FFFD.
+        assert_eq!(
+            decode_text(&[0xC0, 0x80], FileEncoding::Utf8),
+            "\u{FFFD}\u{FFFD}"
+        );
+        assert_eq!(
+            decode_text(&[0xED, 0xA0, 0x80], FileEncoding::Utf8),
+            "\u{FFFD}\u{FFFD}\u{FFFD}"
+        );
+        assert_eq!(decode_text(&[0xC3], FileEncoding::Utf8), "\u{FFFD}");
+        // The boundary values just inside UTF-8 are accepted as UTF-8.
+        for sample in ["\u{0800}", "\u{10FFFF}", "\u{FFFF}"] {
+            let bytes = sample.as_bytes();
+            assert_eq!(detect_encoding(bytes), FileEncoding::Utf8, "{sample:?}");
+            assert_eq!(read_text(bytes, EncodingChoice::Detect).text, sample);
+        }
+        // Only CRLF folds to LF; a lone CR survives both ways, and writing
+        // CRLF text never doubles the CR.
+        assert_eq!(decode_text(b"a\rb", FileEncoding::Ansi), "a\rb");
+        assert_eq!(encode_text("a\rb", FileEncoding::Ansi), b"a\rb".to_vec());
+        assert_eq!(
+            encode_text("a\r\nb", FileEncoding::Ansi),
+            b"a\r\nb".to_vec()
+        );
+        // A bare BOM is an empty document in that encoding.
+        assert_eq!(encode_text("", FileEncoding::Utf8), vec![0xEF, 0xBB, 0xBF]);
+        let back = read_text(&[0xEF, 0xBB, 0xBF], EncodingChoice::Detect);
+        assert_eq!(
+            (back.text.as_str(), back.encoding),
+            ("", FileEncoding::Utf8)
+        );
+    }
+
+    #[test]
+    fn every_ansi_byte_round_trips() {
+        // Windows-1252 is a bijection here except for NUL (shown as a space)
+        // and the line ends (written as CRLF).
+        for byte in 0u8..=255 {
+            if matches!(byte, 0x00 | 0x0A | 0x0D) {
+                continue;
+            }
+            let text = decode_text(&[byte], FileEncoding::Ansi);
+            assert!(can_encode_ansi(&text), "byte {byte:#04X} -> {text:?}");
+            assert_eq!(
+                encode_text(&text, FileEncoding::Ansi),
+                vec![byte],
+                "byte {byte:#04X}"
+            );
+        }
+        assert_eq!(decode_text(&[0x00], FileEncoding::Ansi), " ");
+        assert_eq!(encode_text("\n", FileEncoding::Ansi), b"\r\n".to_vec());
     }
 }

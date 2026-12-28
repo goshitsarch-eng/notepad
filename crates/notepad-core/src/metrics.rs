@@ -85,4 +85,23 @@ mod tests {
         // Astral char counts as 2 UTF-16 columns.
         assert_eq!(caret_at("a\u{1F600}b", 2), (1, 4));
     }
+    #[test]
+    fn offsets_past_the_end_clamp() {
+        assert_eq!(caret_at("ab\ncd", 99), (2, 3));
+        assert_eq!(caret_at("", 0), (1, 1));
+        assert_eq!(line_count(""), 1);
+        assert_eq!(line_start("", 1), 0);
+        assert_eq!(line_start("ab", 0), 0);
+        let t = "a\u{e9}\u{1F600}"; // bytes: a=1, é=2, 😀=4
+        assert_eq!(byte_of_char(t, 2), 3);
+        assert_eq!(byte_of_char(t, 99), t.len());
+        assert_eq!(char_of_byte(t, 4), 2); // inside 😀 rounds down
+        assert_eq!(char_of_byte(t, 99), 3);
+        for chars in 0..=3 {
+            assert_eq!(char_of_byte(t, byte_of_char(t, chars)), chars);
+        }
+        assert_eq!(utf16_length("a\u{1F600}\u{e9}"), 4);
+        assert_eq!(utf16_length(""), 0);
+        assert_eq!(char_count(t), 3);
+    }
 }

@@ -3,6 +3,7 @@ name = "notepad-core"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+rust-version.workspace = true
 description = "Domain logic for XP Notepad (no UI framework dependency)"
 
 [dependencies]

@@ -63,11 +63,11 @@ pub fn expand_header_footer(
 }
 
 /// Replaces each tab with spaces up to the next tab stop, `tab_width` columns apart.
+/// A `tab_width` of zero returns the line unchanged (tabs left as typed).
 pub fn expand_tabs(line: &str, tab_width: usize) -> String {
-    if !line.contains('\t') {
+    if tab_width == 0 || !line.contains('\t') {
         return line.to_string();
     }
-    assert!(tab_width != 0, "tab width must not be zero");
     let mut out = String::new();
     let mut column = 0usize;
     for c in line.chars() {
@@ -99,5 +99,24 @@ mod tests {
             ("L", "C", "R & &z &")
         );
         assert_eq!(expand_tabs("a\tb", 8), "a       b");
+    }
+    #[test]
+    fn zero_tab_width_returns_the_line_unchanged() {
+        // Used to panic for a line containing a tab (FIND-026).
+        assert_eq!(expand_tabs("a\tb", 0), "a\tb");
+        assert_eq!(expand_tabs("abc", 0), "abc");
+        assert_eq!(expand_tabs("", 0), "");
+    }
+    #[test]
+    fn uppercase_codes_and_tab_stop_edges() {
+        let now = DateTimeParts::new(2026, 10, 7, 15, 45, 0);
+        let l = expand_header_footer("&F page &P", "n.txt", 2, &now);
+        assert_eq!(l.center, "n.txt page 2");
+        assert!(expand_header_footer("", "n.txt", 1, &now).is_empty());
+        // A tab exactly on a stop still advances a full width, and columns
+        // count characters, not bytes.
+        assert_eq!(expand_tabs("\t", 8), "        ");
+        assert_eq!(expand_tabs("abcdefgh\t", 8), "abcdefgh        ");
+        assert_eq!(expand_tabs("\u{e9}\t", 4), "\u{e9}   ");
     }
 }

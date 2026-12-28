@@ -59,4 +59,19 @@ mod tests {
         let noon = DateTimeParts::new(2026, 1, 1, 12, 5, 0);
         assert_eq!(format_short_time(&noon), "12:05 PM");
     }
+    #[test]
+    fn hour_edges_and_modified_order() {
+        for (hour, shown) in [
+            (11, "11:07 AM"),
+            (13, "1:07 PM"),
+            (23, "11:07 PM"),
+            (1, "1:07 AM"),
+        ] {
+            let m = DateTimeParts::new(2026, 2, 3, hour, 7, 0);
+            assert_eq!(format_short_time(&m), shown, "hour {hour}");
+        }
+        let m = DateTimeParts::new(2026, 10, 7, 15, 45, 0);
+        assert_eq!(format_modified(&m), "10/7/2026 3:45 PM");
+        assert_eq!(format_short_date(&m), "10/7/2026");
+    }
 }
