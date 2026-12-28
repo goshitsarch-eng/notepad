@@ -112,6 +112,60 @@ fn expand_tabs_mapped(line: &str) -> (String, Vec<usize>) {
     (out, map)
 }
 
+/// Line starts after replacing `range` with `new_text`, spliced from the old
+/// index instead of rescanning the whole document.
+fn spliced_line_starts(old: &[usize], range: &Range<usize>, new_text: &str) -> Vec<usize> {
+    let line_of = |byte: usize| match old.binary_search(&byte) {
+        Ok(line) => line,
+        Err(next) => next.saturating_sub(1),
+    };
+    let first_line = line_of(range.start);
+    let last_old_line = line_of(range.end);
+    let delta = new_text.len() as isize - (range.end - range.start) as isize;
+    let mut starts: Vec<usize> = old[..=first_line].to_vec();
+    for (i, b) in new_text.bytes().enumerate() {
+        if b == b'\n' {
+            starts.push(range.start + i + 1);
+        }
+    }
+    starts.extend(
+        old[last_old_line + 1..]
+            .iter()
+            .map(|&st| (st as isize + delta) as usize),
+    );
+    starts
+}
+
+#[cfg(test)]
+mod splice_tests {
+    use super::*;
+
+    #[test]
+    fn splice_matches_full_rescan() {
+        let cases: &[(&str, usize, usize, &str)] = &[
+            ("abc\ndef\nghi", 0, 0, "x"),
+            ("abc\ndef\nghi", 4, 4, "\n"),
+            ("abc\ndef\nghi", 2, 6, "X\nY"),
+            ("abc\ndef\nghi", 0, 11, "only"),
+            ("abc", 3, 3, "\n\n"),
+            ("a\nb", 1, 2, ""),
+            ("a\nb\nc", 2, 4, "zz"),
+            ("", 0, 0, "hi\nthere"),
+        ];
+        for (text, start, end, new_text) in cases {
+            let old = compute_line_starts(text);
+            let got = spliced_line_starts(&old, &(*start..*end), new_text);
+            let mut edited = text.to_string();
+            edited.replace_range(*start..*end, new_text);
+            assert_eq!(
+                got,
+                compute_line_starts(&edited),
+                "case {text:?} {start}..{end} +{new_text:?}"
+            );
+        }
+    }
+}
+
 fn compute_line_starts(text: &str) -> Vec<usize> {
     let mut starts = vec![0usize];
     for (i, b) in text.bytes().enumerate() {
@@ -177,7 +231,9 @@ impl EditorState {
     }
     /// 1-based (line, column in UTF-16 units) of the caret, for the status bar.
     pub fn caret_line_col(&self) -> (usize, usize) {
-        notepad_core::caret_at(&self.text, char_of_byte(&self.text, self.head))
+        let line = self.line_of_byte(self.head);
+        let col = notepad_core::utf16_length(&self.text[self.line_starts[line]..self.head]) + 1;
+        (line + 1, col)
     }
     /// Selection as character offsets (start, end).
     pub fn selection_chars(&self) -> (usize, usize) {
@@ -238,6 +294,7 @@ impl EditorState {
     fn apply_edit(&mut self, range: Range<usize>, new_text: &str, whole: bool) {
         let removed = self.text[range.clone()].to_string();
         let char_start = char_of_byte(&self.text, range.start);
+        self.line_starts = spliced_line_starts(&self.line_starts, &range, new_text);
         self.text.replace_range(range.clone(), new_text);
         self.history.record(
             char_start,
@@ -246,7 +303,6 @@ impl EditorState {
             whole,
             notepad_storage::now_millis(),
         );
-        self.line_starts = compute_line_starts(&self.text);
         self.version += 1;
         self.last_layout = None;
     }
@@ -254,7 +310,7 @@ impl EditorState {
     /// Replaces the selection with `value` (typing, paste, Time/Date, delete).
     pub fn replace_selection(&mut self, value: &str, window: &Window, cx: &mut Context<Self>) {
         let range = self.selected_range();
-        let clean = value.replace("\r\n", "\n").replace('\r', "");
+        let clean = value.replace("\r\n", "\n");
         self.apply_edit(range.clone(), &clean, false);
         let caret = range.start + clean.len();
         self.anchor = caret;
@@ -274,8 +330,8 @@ impl EditorState {
         let start = byte_of_char(&self.text, entry.start);
         let end = start + entry.inserted.len();
         let end = end.min(self.text.len());
+        self.line_starts = spliced_line_starts(&self.line_starts, &(start..end), &entry.removed);
         self.text.replace_range(start..end, &entry.removed);
-        self.line_starts = compute_line_starts(&self.text);
         self.version += 1;
         let caret = start + entry.removed.len();
         self.anchor = caret;
@@ -349,21 +405,61 @@ impl EditorState {
             .unwrap_or(self.text.len())
     }
     fn word_before(&self, byte: usize) -> usize {
-        // XP/Godot word jump: previous word boundary.
-        let words: Vec<(usize, &str)> = self.text[..byte].unicode_word_indices().collect();
-        match words.last() {
-            Some(&(i, w)) if i + w.len() >= byte && words.len() > 1 => words[words.len() - 2].0,
-            Some(&(i, _)) => i,
-            None => 0,
+        // Start of the word the caret is in (or at the end of), else the
+        // previous word's start — Godot TextEdit lands on word beginnings.
+        let line = self.line_of_byte(byte);
+        let range = self.line_range(line);
+        let mut result = if line > 0 {
+            self.line_starts[line - 1]
+        } else {
+            0
+        };
+        // Previous line fallback: last word start there is found by the scan below
+        // only within this line; when nothing matches, keep scanning upward lines.
+        let mut scan_line = line;
+        let mut limit = byte;
+        loop {
+            let r = self.line_range(scan_line);
+            let mut found: Option<usize> = None;
+            for (i, w) in self.text[r.clone()].unicode_word_indices() {
+                let s = r.start + i;
+                let e = s + w.len();
+                if limit <= s {
+                    break;
+                }
+                if limit <= e {
+                    return s;
+                }
+                found = Some(s);
+            }
+            if let Some(f) = found {
+                return f;
+            }
+            if scan_line == 0 {
+                return result.min(byte);
+            }
+            scan_line -= 1;
+            limit = self.text.len();
+            result = self.line_starts[scan_line];
         }
     }
     fn word_after(&self, byte: usize) -> usize {
-        for (i, w) in self.text.unicode_word_indices() {
-            if i + w.len() > byte {
-                return i + w.len();
+        // Start of the next word after the caret (crossing lines if needed).
+        let mut scan_line = self.line_of_byte(byte);
+        loop {
+            let r = self.line_range(scan_line);
+            for (i, w) in self.text[r.clone()].unicode_word_indices() {
+                let s = r.start + i;
+                let _ = w;
+                if s > byte {
+                    return s;
+                }
             }
+            if scan_line + 1 >= self.line_starts.len() {
+                return self.text.len();
+            }
+            scan_line += 1;
         }
-        self.text.len()
     }
 
     // ---- scrolling ----
@@ -928,10 +1024,10 @@ impl EntityInputHandler for EditorState {
         self.anchor = range.start;
         self.head = range.end;
         // Marked (IME) text replaces the range without an undo entry per keystroke.
-        let clean = new_text.replace("\r\n", "\n").replace('\r', "");
+        let clean = new_text.replace("\r\n", "\n");
         let start = range.start;
+        self.line_starts = spliced_line_starts(&self.line_starts, &range, &clean);
         self.text.replace_range(range, &clean);
-        self.line_starts = compute_line_starts(&self.text);
         self.version += 1;
         self.marked_range = if clean.is_empty() {
             None

@@ -76,7 +76,8 @@ fn wrap_lines(text: &str, columns: usize) -> Vec<String> {
             if chars.len() <= columns {
                 break;
             }
-            let window: String = chars[..columns].iter().collect();
+            let upto = (columns + 1).min(chars.len());
+            let window: String = chars[..upto].iter().collect();
             match window.rfind(' ') {
                 Some(byte_cut) if byte_cut > 0 => {
                     let char_cut = window[..byte_cut].chars().count();

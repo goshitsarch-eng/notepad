@@ -78,37 +78,40 @@ impl NotepadApp {
                             ),
                     ),
             )
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(8.0))
-                    .child(widgets::label("Direction", theme))
-                    .child(
-                        widgets::radio_button("find-up", "Up", !panel.down, theme).on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _e, _w, cx| {
-                                if let Some(p) = &mut this.find {
-                                    p.down = false;
-                                }
-                                cx.notify();
-                            }),
+            .when(!panel.replace, |body| {
+                body.child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(widgets::label("Direction", theme))
+                        .child(
+                            widgets::radio_button("find-up", "Up", !panel.down, theme)
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _e, _w, cx| {
+                                        if let Some(p) = &mut this.find {
+                                            p.down = false;
+                                        }
+                                        cx.notify();
+                                    }),
+                                ),
+                        )
+                        .child(
+                            widgets::radio_button("find-down", "Down", panel.down, theme)
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _e, _w, cx| {
+                                        if let Some(p) = &mut this.find {
+                                            p.down = true;
+                                        }
+                                        cx.notify();
+                                    }),
+                                ),
                         ),
-                    )
-                    .child(
-                        widgets::radio_button("find-down", "Down", panel.down, theme)
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _e, _w, cx| {
-                                    if let Some(p) = &mut this.find {
-                                        p.down = true;
-                                    }
-                                    cx.notify();
-                                }),
-                            ),
-                    ),
-            );
+                )
+            });
         let mut buttons = div().flex().flex_row().gap(px(6.0)).child(
             widgets::button("find-next", "Find Next", theme, true, true).on_mouse_down(
                 MouseButton::Left,

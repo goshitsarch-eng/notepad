@@ -213,13 +213,8 @@ impl NotepadApp {
         if self.modal_active() {
             self.dialog_default(window, cx);
         } else if self.find.is_some() && self.focused_textbox(window, cx).is_some() {
-            let show_replace = self.find.as_ref().map(|p| p.replace).unwrap_or(false);
-            if show_replace {
-                self.replace_current(window, cx);
-            } else {
-                let options = self.find_options_pub(cx);
-                self.find_next(options, window, cx);
-            }
+            let options = self.find_options_pub(cx);
+            self.find_next(options, window, cx);
         } else if self.editor_focused(window, cx) {
             self.editor
                 .update(cx, |ed, cx| ed.replace_selection("\n", window, cx));
@@ -273,7 +268,7 @@ impl NotepadApp {
                 query: panel.find_box.read(cx).text(),
                 match_case: panel.match_case,
                 whole_word: panel.whole_word,
-                forward: panel.down,
+                forward: panel.replace || panel.down,
             },
             None => self.last_search.clone(),
         }
@@ -335,16 +330,24 @@ impl NotepadApp {
     }
 
     fn go_to_confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(Modal::GoTo { box_ }) = self.modal.take() else {
+        let Some(Modal::GoTo { box_ }) = &self.modal else {
             return;
         };
         let text = box_.read(cx).text();
-        if let Ok(line) = text.trim().parse::<usize>() {
-            self.editor
-                .update(cx, |ed, cx| ed.go_to_line(line.max(1), cx));
-        } else {
-            window.play_system_bell();
+        // Empty input does nothing and very long numbers go past the end,
+        // as in the original dialog.
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            return;
         }
+        let line = if trimmed.len() > 15 {
+            usize::MAX
+        } else {
+            trimmed.parse::<usize>().unwrap_or(0)
+        };
+        let _ = self.modal.take();
+        self.editor
+            .update(cx, |ed, cx| ed.go_to_line(line.max(1), cx));
         self.close_modal(window, cx);
     }
 
@@ -394,6 +397,20 @@ impl NotepadApp {
         let parse = |b: &Entity<TextBox>, cx: &Context<Self>| {
             b.read(cx).text().trim().parse::<f64>().unwrap_or(f64::NAN)
         };
+        let entries = [
+            state.left_box.read(cx).text(),
+            state.top_box.read(cx).text(),
+            state.right_box.read(cx).text(),
+            state.bottom_box.read(cx).text(),
+        ];
+        if entries.iter().any(|e| e.trim().parse::<f64>().is_err()) {
+            let mut state = state;
+            state.error = Some("Enter each margin as a number of inches.".to_string());
+            window.play_system_bell();
+            self.modal = Some(Modal::PageSetup(state));
+            cx.notify();
+            return;
+        }
         let setup = notepad_core::PageSetup {
             header: state.header_box.read(cx).text(),
             footer: state.footer_box.read(cx).text(),

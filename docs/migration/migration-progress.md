@@ -12,15 +12,17 @@ original untouched on `main`.
 - GPUI application: editor, menus/context menu, Find/Replace, Go To, Font,
   Page Setup, Open/Save As, message boxes, Help, About; lifecycle flows with
   the original wording; CLI `/A /W /P`; drag-and-drop open; dark mode.
-- 32 Rust tests passing; runtime smoke on Wayland (screenshot inspected);
+- 35 Rust tests passing; runtime smoke on Wayland (screenshot inspected);
   `/P` verified end-to-end (PDF opened in system viewer).
 - Centralized theme tokens + reusable widgets for the future GoshUI phase.
 
 ## In progress / next
 
-- Independent sub-agent review (parity) + build/CLI verification — findings
-  to be fixed and recorded in `final-acceptance-report.md`.
-- Release build size + performance table (`performance-report.md`).
+- Independent sub-agent review + verification: DONE. Blocker (temp-write
+  fallback could truncate) and majors (UTC timezone leak, word motion, Find
+  empty-query/backward-Replace, Save As `.txt`, stale save continuation)
+  fixed with regression tests. Release binary measured at 39 MiB.
+- Performance table: sizes recorded; scripted startup/RAM still owed.
 - Apply `uiScale` as content scale; clamp restored window position.
 - Selected-text run colour; horizontal scrollbar thumb geometry.
 - AccessKit names/roles for controls (port `xp_accessibility` intent).

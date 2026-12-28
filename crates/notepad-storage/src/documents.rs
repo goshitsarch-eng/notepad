@@ -72,7 +72,9 @@ impl DocumentRepository {
                 "",
             ));
         }
-        if !meta.is_file() {
+        if is_pipe_or_socket(&meta) {
+            // Opening a pipe would wait for a writer for ever. Other special
+            // files (devices) are read under the size cap, as in the original.
             return Err(FileError::make(
                 "This is not a regular file",
                 &shown,
@@ -145,13 +147,24 @@ impl DocumentRepository {
             std::process::id(),
             crate::clock::now_micros()
         ));
-        match write_temp(&temporary, bytes, if exists { Some(&target) } else { None }) {
-            Ok(()) => {}
-            Err(_) => {
-                // A folder that cannot take a temporary file gets the bytes in place.
-                return write_in_place(&target, bytes);
-            }
+        // Only a failure to *create* the temporary file falls back to writing in
+        // place. A failure while writing it (disk full, permissions) must fail
+        // the save and leave the old file untouched, as in the original.
+        let mut handle = match std::fs::File::create(&temporary) {
+            Ok(f) => f,
+            Err(_) => return write_in_place(&target, bytes),
+        };
+        if let Err(e) = fill_temp(
+            &mut handle,
+            &temporary,
+            bytes,
+            if exists { Some(&target) } else { None },
+        ) {
+            drop(handle);
+            let _ = std::fs::remove_file(&temporary);
+            return Err(e);
         }
+        drop(handle);
         match self.replace(&temporary, &target) {
             Ok(()) => Ok(()),
             Err(e) => {
@@ -181,6 +194,18 @@ impl DocumentRepository {
     }
 }
 
+#[cfg(unix)]
+fn is_pipe_or_socket(meta: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::FileTypeExt;
+    let kind = meta.file_type();
+    kind.is_fifo() || kind.is_socket()
+}
+
+#[cfg(not(unix))]
+fn is_pipe_or_socket(_meta: &std::fs::Metadata) -> bool {
+    false
+}
+
 fn is_busy(e: &std::io::Error) -> bool {
     matches!(
         e.kind(),
@@ -191,26 +216,39 @@ fn is_busy(e: &std::io::Error) -> bool {
     )
 }
 
-fn write_temp(
+fn fill_temp(
+    f: &mut std::fs::File,
     temporary: &Path,
     bytes: &[u8],
     keep_perms_of: Option<&Path>,
-) -> Result<(), std::io::Error> {
-    let mut f = std::fs::File::create(temporary)?;
+) -> Result<(), FileError> {
+    let shown = keep_perms_of
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_else(|| temporary.to_string_lossy().to_string());
+    // Permissions are set while the file is still empty, so a private document
+    // never sits in a file other users can read. Failing to keep them aborts.
     #[cfg(unix)]
     if let Some(old) = keep_perms_of {
         use std::os::unix::fs::PermissionsExt;
-        if let Ok(meta) = std::fs::metadata(old) {
-            let _ = std::fs::set_permissions(
-                temporary,
-                std::fs::Permissions::from_mode(meta.permissions().mode()),
-            );
-        }
+        let meta = std::fs::metadata(old).map_err(|e| FileError::from_io(&e, &shown))?;
+        std::fs::set_permissions(
+            temporary,
+            std::fs::Permissions::from_mode(meta.permissions().mode()),
+        )
+        .map_err(|_| {
+            FileError::make(
+                "Cannot keep the file permissions",
+                &shown,
+                FileErrorKind::Other,
+                "",
+            )
+        })?;
     }
     #[cfg(not(unix))]
     let _ = keep_perms_of;
-    f.write_all(bytes)?;
-    f.flush()?;
+    f.write_all(bytes)
+        .map_err(|e| FileError::from_io(&e, &shown))?;
+    f.flush().map_err(|e| FileError::from_io(&e, &shown))?;
     Ok(())
 }
 

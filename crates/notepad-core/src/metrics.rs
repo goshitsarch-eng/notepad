@@ -9,18 +9,20 @@ pub fn utf16_length(text: &str) -> usize {
 
 /// 1-based (line, column) of character offset `offset`, as the status bar shows them.
 pub fn caret_at(text: &str, offset: usize) -> (usize, usize) {
-    let chars: Vec<char> = text.chars().collect();
-    let end = offset.min(chars.len());
     let mut line = 1usize;
-    let mut line_start = 0usize;
-    for (i, &c) in chars.iter().enumerate().take(end) {
+    let mut col_utf16 = 0usize;
+    for (i, c) in text.chars().enumerate() {
+        if i >= offset {
+            break;
+        }
         if c == '\n' {
             line += 1;
-            line_start = i + 1;
+            col_utf16 = 0;
+        } else {
+            col_utf16 += c.len_utf16();
         }
     }
-    let col_text: String = chars[line_start..end].iter().collect();
-    (line, utf16_length(&col_text) + 1)
+    (line, col_utf16 + 1)
 }
 
 pub fn line_count(text: &str) -> usize {

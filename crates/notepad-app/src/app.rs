@@ -823,6 +823,9 @@ impl NotepadApp {
             } => {
                 if choice == Some(Choice::Yes) {
                     self.write_to(path, encoding, then_exit, window, cx);
+                } else {
+                    // Declining the overwrite aborts the agreed save flow.
+                    self.pending_after_save = None;
                 }
                 if self.modal.is_none() {
                     self.close_modal(window, cx);
@@ -894,6 +897,14 @@ impl NotepadApp {
             cx.notify();
             return;
         }
+        // With the Text Documents filter, an extensionless typed name gains
+        // ".txt", as in the original dialog.
+        let candidate =
+            if dialog.save && dialog.filter_index == 0 && candidate.extension().is_none() {
+                PathBuf::from(format!("{}.txt", candidate.to_string_lossy()))
+            } else {
+                candidate
+            };
         if dialog.save {
             let encoding = FileEncoding::all()[dialog.encoding_index.min(3)];
             let then_exit = dialog.then_exit;
@@ -988,7 +999,7 @@ impl NotepadApp {
                 query: panel.find_box.read(cx).text(),
                 match_case: panel.match_case,
                 whole_word: panel.whole_word,
-                forward: panel.down,
+                forward: panel.replace || panel.down,
             },
             None => self.last_search.clone(),
         }
@@ -1000,6 +1011,9 @@ impl NotepadApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        if options.query.is_empty() {
+            return false;
+        }
         self.last_search = options.clone();
         let (full, sel_start, sel_end) = {
             let ed = self.editor.read(cx);
@@ -1024,6 +1038,8 @@ impl NotepadApp {
 
     pub fn repeat_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.last_search.query.is_empty() {
+            // F3 with nothing searched yet opens Find, as in XP.
+            self.show_find(false, window, cx);
             return;
         }
         let options = self.last_search.clone();
@@ -1032,6 +1048,9 @@ impl NotepadApp {
 
     pub fn replace_current(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let options = self.find_options(cx);
+        if options.query.is_empty() {
+            return;
+        }
         let replacement = self
             .find
             .as_ref()
@@ -1060,6 +1079,9 @@ impl NotepadApp {
 
     pub fn replace_all_matches(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let options = self.find_options(cx);
+        if options.query.is_empty() {
+            return;
+        }
         let replacement = self
             .find
             .as_ref()
@@ -1128,7 +1150,13 @@ impl NotepadApp {
         let size_box = cx.new(|cx| TextBox::new(cx, self.theme));
         let size = self.settings.font.size_points;
         size_box.update(cx, |b, cx| {
-            b.set_text(&format!("{}", size as i64), window, cx);
+            // Points are shown as entered, including fractional sizes.
+            let shown = if size.fract() == 0.0 {
+                format!("{}", size as i64)
+            } else {
+                format!("{size}")
+            };
+            b.set_text(&shown, window, cx);
         });
         self.show_modal(
             Modal::Font(FontState {

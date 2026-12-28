@@ -23,14 +23,14 @@ automated tests and launch/print paths are runtime-verified. Outstanding:
 ## Performance comparison
 
 See `performance-report.md`. Headline: installed size drops from ~77 MB
-(74 MB engine + 3 MB library) to a single native binary (release size in the
-report); large-document responsiveness is preserved by shaping only visible
-lines. Scripted startup/RAM measurements are still owed — marked unavailable
-rather than estimated.
+(74 MB engine + 3 MB library) to a single 39 MiB native binary (measured
+release build); large-document responsiveness is preserved by shaping only
+visible lines with an incremental line index. Scripted startup/RAM
+measurements are still owed — marked unavailable rather than estimated.
 
 ## Testing summary
 
-32 automated tests pass (`cargo test --workspace`); `cargo fmt --check` and
+35 automated tests pass (`cargo test --workspace`); `cargo fmt --check` and
 `cargo check` pass; clippy inventoried. Runtime: Wayland launch + file open +
 About dialog screenshot inspected; `/P` produced a valid PDF opened by the
 system viewer; `settings.json` written with the original keys. Not yet

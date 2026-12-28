@@ -118,8 +118,10 @@ fn bind_keys(cx: &mut App) {
     ]);
 }
 
-/// `/P`: print the file and exit without a window, as the original does.
-fn print_and_exit(path: &PathBuf, encoding: EncodingChoice, settings: &NotepadSettings) -> i32 {
+/// `/P`: print the file and exit without a window. Returns false when the file
+/// cannot be read or printed — the original then opens the window and shows
+/// the "Cannot open" message instead, so the caller falls through to the GUI.
+fn try_print(path: &PathBuf, encoding: EncodingChoice, settings: &NotepadSettings) -> bool {
     let repo = notepad_storage::DocumentRepository::default();
     match repo.read(path, encoding) {
         Ok(file) => {
@@ -127,18 +129,9 @@ fn print_and_exit(path: &PathBuf, encoding: EncodingChoice, settings: &NotepadSe
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_default();
-            match notepad_storage::print_document(&file.text, &name, &settings.page_setup) {
-                Ok(_) => 0,
-                Err(e) => {
-                    eprintln!("Notepad cannot print the document. {}", e.describe());
-                    1
-                }
-            }
+            notepad_storage::print_document(&file.text, &name, &settings.page_setup).is_ok()
         }
-        Err(e) => {
-            eprintln!("Cannot open \"{}\". {}", path.display(), e.describe());
-            1
-        }
+        Err(_) => false,
     }
 }
 
@@ -150,9 +143,12 @@ fn main() {
 
     if cli.print {
         if let Some(path) = &cli.path {
-            std::process::exit(print_and_exit(path, cli.encoding, &settings));
+            if try_print(path, cli.encoding, &settings) {
+                return;
+            }
+            // Fall through and open the window; open_path shows why it failed.
         }
-        std::process::exit(0);
+        // `/P` with no file opens an empty window, as in the original.
     }
 
     let initial_path = cli.path.clone();

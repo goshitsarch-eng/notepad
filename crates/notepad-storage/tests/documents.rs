@@ -167,3 +167,55 @@ fn pdf_is_well_formed_and_multipage() {
     );
     assert!(s.trim_end().ends_with("%%EOF"));
 }
+
+#[test]
+fn failed_save_leaves_old_file_and_no_temp_file() {
+    // Regression: a failure while *writing* the temp file must not fall back
+    // to truncating the document in place.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir("doc-failsave");
+        let repo = DocumentRepository::default();
+        let path = dir.join("a.txt");
+        repo.write(&path, "original", FileEncoding::Ansi).unwrap();
+        // Read-only directory: temp creation fails, in-place fallback fails too
+        // (non-root), and nothing may be left behind or truncated.
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let is_root = std::process::Command::new("id")
+            .arg("-u")
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "0")
+            .unwrap_or(false);
+        if !is_root {
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o444)).unwrap();
+            assert!(repo.write(&path, "changed", FileEncoding::Ansi).is_err());
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+            assert_eq!(repo.read(&path, EncodingChoice::Detect).unwrap().text, "original");
+            assert_eq!(names(&dir), vec!["a.txt".to_string()]);
+        } else {
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[test]
+fn local_time_honours_the_system_timezone() {
+    #[cfg(unix)]
+    {
+        // 2026-10-07 19:31:00 UTC is 15:31 in America/New_York (EDT).
+        // SAFETY: test-only env mutation, restored below.
+        unsafe {
+            std::env::set_var("TZ", "America/New_York");
+            libc::tzset();
+        }
+        let t = notepad_storage::local_from_unix(1791401460);
+        unsafe {
+            std::env::remove_var("TZ");
+            libc::tzset();
+        }
+        assert_eq!((t.hour, t.minute), (15, 31), "expected EDT conversion, got {t:?}");
+    }
+}

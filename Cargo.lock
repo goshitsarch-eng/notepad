@@ -3070,6 +3070,7 @@ name = "notepad-storage"
 version = "0.2.0"
 dependencies = [
  "anyhow",
+ "libc",
  "notepad-core",
  "serde",
  "serde_json",
