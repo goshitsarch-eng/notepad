@@ -192,7 +192,10 @@ fn failed_save_leaves_old_file_and_no_temp_file() {
             assert!(repo.write(&path, "changed", FileEncoding::Ansi).is_err());
             std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
-            assert_eq!(repo.read(&path, EncodingChoice::Detect).unwrap().text, "original");
+            assert_eq!(
+                repo.read(&path, EncodingChoice::Detect).unwrap().text,
+                "original"
+            );
             assert_eq!(names(&dir), vec!["a.txt".to_string()]);
         } else {
             std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -216,6 +219,10 @@ fn local_time_honours_the_system_timezone() {
             std::env::remove_var("TZ");
             libc::tzset();
         }
-        assert_eq!((t.hour, t.minute), (15, 31), "expected EDT conversion, got {t:?}");
+        assert_eq!(
+            (t.hour, t.minute),
+            (15, 31),
+            "expected EDT conversion, got {t:?}"
+        );
     }
 }
